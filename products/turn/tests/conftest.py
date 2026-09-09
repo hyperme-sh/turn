@@ -7,6 +7,7 @@ import pytest
 from api.core import config as api_config
 from api.infrastructure.security import keycloak_jwt as kc_jwt
 
+# Keep in sync with tests/test_turn_service.py (_SECRET / _HOST).
 TEST_TURN_SECRET = "test-turn-auth-secret"
 TEST_RELAY_HOST = "turn.test.example"
 

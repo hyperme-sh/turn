@@ -10,8 +10,6 @@ import pytest
 from turn_service.auth import ALLOCATE_AUTH_REQUIRED, ALLOCATE_PURPOSE_REQUIRED
 from turn_service.credentials import mint_turn_rest_credential
 from turn_service.events import ALLOCATE_V1
-from tests.conftest import TEST_RELAY_HOST as _HOST
-from tests.conftest import TEST_TURN_SECRET as _SECRET
 from turn_service.settings import (
     PUBLIC_STUN_URL,
     TTL_MAX_SEC_DEFAULT,
@@ -21,6 +19,12 @@ from turn_service.settings import (
     load_turn_settings,
     require_public_relay_host,
 )
+
+# Keep in sync with tests/conftest.py. Do not `from tests.conftest import …` —
+# after `uv sync --all-packages` that name resolves to another workspace
+# member's tests/ (CI: core/acl-service) and collection fails.
+_SECRET = "test-turn-auth-secret"
+_HOST = "turn.test.example"
 
 
 def _hmac(secret: str, username: str) -> str:
