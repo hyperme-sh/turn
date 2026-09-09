@@ -1,0 +1,70 @@
+from __future__ import annotations
+
+import uuid
+
+import pytest
+
+from api.core import config as api_config
+from api.infrastructure.security import keycloak_jwt as kc_jwt
+
+TEST_TURN_SECRET = "test-turn-auth-secret"
+TEST_RELAY_HOST = "turn.test.example"
+
+
+@pytest.fixture(autouse=True)
+def _clear_keycloak_validator_cache() -> None:
+    kc_jwt._validator_singleton.cache_clear()
+    yield
+    kc_jwt._validator_singleton.cache_clear()
+
+
+@pytest.fixture(autouse=True)
+def _turn_env(monkeypatch):
+    monkeypatch.setenv("TURN_AUTH_SECRET", TEST_TURN_SECRET)
+    monkeypatch.setenv("TURN_RELAY_HOST", TEST_RELAY_HOST)
+    monkeypatch.setenv("TURN_INCLUDE_STUN", "1")
+    monkeypatch.setenv("TURN_TTL_MAX_SEC", "3600")
+
+
+@pytest.fixture
+def event_sink() -> list:
+    return []
+
+
+@pytest.fixture
+def app(event_sink, monkeypatch):
+    monkeypatch.setattr(
+        api_config.settings,
+        "database_url",
+        "postgresql+asyncpg://x:x@localhost:1/x",
+    )
+    monkeypatch.setattr(api_config.settings, "kafka_bootstrap_servers", None)
+    monkeypatch.setattr(api_config.settings, "service_name", "turn-service-test")
+
+    from turn_service.app import create_app
+
+    return create_app(test_event_sink=event_sink, enable_db_middleware=False)
+
+
+@pytest.fixture
+async def http_client(app):
+    import httpx
+    from asgi_lifespan import LifespanManager
+
+    async with LifespanManager(app):
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            yield client
+
+
+@pytest.fixture
+def tenant_a() -> uuid.UUID:
+    return uuid.UUID("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee")
+
+
+@pytest.fixture
+def tenant_headers(tenant_a: uuid.UUID) -> dict[str, str]:
+    return {
+        "X-Tenant-ID": str(tenant_a),
+        "X-Api-Key": "pk_test.turn-service",
+    }
