@@ -95,7 +95,8 @@ Unsigned / failed allocate: keep STUN + `/gun` (s3r.ch already does this). Do no
 - No coturn process, Terraform, NSG, or GHCR relay image
 - No live s3r.ch ICE change
 - No wallet door / SIWE↔Keycloak
-- No oracles, validators, or crypto payments
+- No oracles/validators on this door (next open product: `products/oracles`)
+- No crypto payments
 - No Hypermesh WG / Tailscale as browser relay
 - No Gun seed / snapshot on this product
 - No marketplace features, no Hypermesh lease/Checkout/Stripe on this door
