@@ -49,8 +49,8 @@ Production gateway already validates `X-Api-Key` via `api-keys-service` and can 
   "iceServers": [
     {
       "urls": [
-        "turn:turn.example.com:3478",
-        "turns:turn.example.com:443"
+        "turn:turn.test.hyperme.sh:3478",
+        "turns:turn.test.hyperme.sh:443"
       ],
       "username": "1757383200:s3rch-peer",
       "credential": "<base64 HMAC-SHA1>"
@@ -84,7 +84,7 @@ Unsigned / failed allocate: keep STUN + `/gun` (s3r.ch already does this). Do no
 | Env | Role |
 | --- | --- |
 | `TURN_AUTH_SECRET` | Shared coturn `use-auth-secret`. **Fail closed** if missing (503). Not git, not Gun, not Kafka. |
-| `TURN_RELAY_HOST` | Public hostname for `turn:` / `turns:` URLs |
+| `TURN_RELAY_HOST` | Public hostname for `turn:` / `turns:` URLs. **Fail closed** if missing (503). Local/dev and lab must set this explicitly (e.g. `turn.test.hyperme.sh`). No `turn.example.com` placeholder default. |
 | `TURN_UDP_PORT` | Default `3478` |
 | `TURN_TLS_PORT` | Default `443` |
 | `TURN_TTL_MAX_SEC` | Default `3600` |

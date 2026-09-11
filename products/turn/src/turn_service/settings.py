@@ -1,7 +1,8 @@
 """Relay hostname, TTL clamp, and shared auth secret.
 
 Control plane only. Does not start coturn. Fail closed if the shared
-secret is missing — no in-source production fallback.
+secret or public relay host is missing — no in-source placeholder
+fallback (never invent turn.example.com).
 """
 
 from __future__ import annotations
@@ -18,7 +19,6 @@ TURN_TTL_MAX_SEC_ENV = "TURN_TTL_MAX_SEC"
 TURN_INCLUDE_STUN_ENV = "TURN_INCLUDE_STUN"
 PUBLIC_STUN_URL = "stun:stun.l.google.com:19302"
 
-DEFAULT_RELAY_HOST = "turn.example.com"
 DEFAULT_UDP_PORT = 3478
 DEFAULT_TLS_PORT = 443
 TTL_MIN_SEC = 30
@@ -26,6 +26,7 @@ TTL_MAX_SEC_DEFAULT = 3600
 TTL_DEFAULT_SEC = 300
 
 _MISSING_SECRET = "TURN_AUTH_SECRET is required"
+_MISSING_RELAY_HOST = "TURN_RELAY_HOST is required"
 _PRIVATE_RELAY = "TURN relay host must be a public hostname"
 
 
@@ -113,9 +114,10 @@ def load_turn_settings() -> TurnSettings:
     secret = (os.environ.get(TURN_AUTH_SECRET_ENV) or "").strip()
     if not secret:
         raise TurnConfigError(_MISSING_SECRET)
-    host = require_public_relay_host(
-        os.environ.get(TURN_RELAY_HOST_ENV) or DEFAULT_RELAY_HOST
-    )
+    raw_host = (os.environ.get(TURN_RELAY_HOST_ENV) or "").strip()
+    if not raw_host:
+        raise TurnConfigError(_MISSING_RELAY_HOST)
+    host = require_public_relay_host(raw_host)
     return TurnSettings(
         auth_secret=secret,
         relay_host=host,
