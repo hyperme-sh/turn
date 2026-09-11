@@ -22,7 +22,8 @@ Auth: marketplace `X-Tenant-ID` + product API key (`X-Api-Key` or Bearer) or a p
 From the repo root (after `uv lock` if you just added this package):
 
 ```bash
-docker compose up -d --build postgres kafka turn-service
+# TURN_RELAY_HOST must be set explicitly (unset → allocate 503, no turn.example.com).
+TURN_RELAY_HOST=turn.test.hyperme.sh docker compose up -d --build postgres kafka turn-service
 ```
 
 - Health: http://localhost:8012/api/v1/health/

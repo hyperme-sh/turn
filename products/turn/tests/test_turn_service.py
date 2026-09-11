@@ -57,6 +57,35 @@ def test_missing_secret_fail_closed(monkeypatch):
     assert "TURN_AUTH_SECRET" in exc.value.reason
 
 
+def test_missing_relay_host_fail_closed(monkeypatch):
+    monkeypatch.delenv("TURN_RELAY_HOST", raising=False)
+    with pytest.raises(TurnConfigError) as exc:
+        load_turn_settings()
+    assert "TURN_RELAY_HOST" in exc.value.reason
+    assert "turn.example.com" not in exc.value.reason
+    assert "turn.example.com" not in str(exc.value)
+
+
+def test_blank_relay_host_fail_closed(monkeypatch):
+    monkeypatch.setenv("TURN_RELAY_HOST", "   ")
+    with pytest.raises(TurnConfigError) as exc:
+        load_turn_settings()
+    assert "TURN_RELAY_HOST" in exc.value.reason
+    assert "turn.example.com" not in exc.value.reason
+
+
+def test_explicit_relay_host_used(monkeypatch):
+    monkeypatch.setenv("TURN_RELAY_HOST", "turn.test.hyperme.sh")
+    cfg = load_turn_settings()
+    assert cfg.relay_host == "turn.test.hyperme.sh"
+    urls = cfg.ice_urls()
+    assert urls == [
+        "turn:turn.test.hyperme.sh:3478",
+        "turns:turn.test.hyperme.sh:443",
+    ]
+    assert all("turn.example.com" not in u for u in urls)
+
+
 def test_credential_shape_expiry_id():
     now = datetime(2026, 9, 9, 2, 0, 0, tzinfo=UTC)
     minted = mint_turn_rest_credential(
@@ -163,6 +192,21 @@ async def test_allocate_missing_secret_fail_closed(http_client, tenant_headers, 
     )
     assert r.status_code == 503
     assert "TURN_AUTH_SECRET" in r.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_allocate_missing_relay_host_fail_closed(http_client, tenant_headers, monkeypatch):
+    monkeypatch.delenv("TURN_RELAY_HOST", raising=False)
+    r = await http_client.post(
+        "/api/v1/turn/allocate",
+        headers=tenant_headers,
+        json={"ttlSec": 300},
+    )
+    assert r.status_code == 503
+    body = r.json()
+    assert "TURN_RELAY_HOST" in body["detail"]
+    assert "turn.example.com" not in r.text
+    assert "iceServers" not in body
 
 
 @pytest.mark.asyncio
