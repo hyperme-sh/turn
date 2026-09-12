@@ -4,7 +4,7 @@ First Panopticon **open product** on the client-mesh services plane. Copied from
 
 Product noun: **TURN allocate** / path A. Do not invent a marketing name here.
 
-Locks (do not amend): FyberLabs/hypermesh-docs `open-services.md` (2026-09-02); FyberLabs/s3r.ch `docs/durable-graph-and-turn.md` (2026-09-08) URI contract. Integrator shape: [`docs/turn-allocate-v0.md`](docs/turn-allocate-v0.md).
+Locks (do not amend): FyberLabs/hypermesh-docs `open-services.md` (2026-09-02); FyberLabs/s3r.ch `docs/durable-graph-and-turn.md` (2026-09-08) URI contract. Integrator shape: [`docs/turn-allocate-v0.md`](docs/turn-allocate-v0.md). Plane spine §C (s3r.ch catalog): [`docs/multi-plane-spine-v0.md`](../../docs/multi-plane-spine-v0.md).
 
 ## What this service is
 
