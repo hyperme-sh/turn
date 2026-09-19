@@ -28,7 +28,7 @@ TURN_RELAY_HOST=turn.test.hyperme.sh docker compose up -d --build postgres kafka
 
 - Health: http://localhost:8012/api/v1/health/
 - OpenAPI / Swagger: http://localhost:8012/docs
-- Gateway merge: `GATEWAY_TURN_SERVICE_URL` (compose sets it). Merged paths are prefixed `/_upstream/turn/…`.
+- Gateway merge: `CPEDGE_TURN_SERVICE_URL` (compose sets it). Merged paths are prefixed `/_upstream/turn/…`.
 - Gateway prefix: `/api/v1/turn*` → :8012.
 
 Without Docker:
