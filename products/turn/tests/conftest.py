@@ -25,6 +25,11 @@ def _turn_env(monkeypatch):
     monkeypatch.setenv("TURN_RELAY_HOST", TEST_RELAY_HOST)
     monkeypatch.setenv("TURN_INCLUDE_STUN", "1")
     monkeypatch.setenv("TURN_TTL_MAX_SEC", "3600")
+    monkeypatch.setattr(
+        api_config.settings,
+        "api_key_exchange_jwt_secret",
+        "test-api-key-exchange-secret-min-32-chars!!",
+    )
 
 
 @pytest.fixture
