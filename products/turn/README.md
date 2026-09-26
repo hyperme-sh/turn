@@ -23,7 +23,7 @@ From the repo root (after `uv lock` if you just added this package):
 
 ```bash
 # TURN_RELAY_HOST must be set explicitly (unset → allocate 503, no turn.example.com).
-TURN_RELAY_HOST=turn.test.hyperme.sh docker compose up -d --build postgres kafka turn-service
+TURN_RELAY_HOST=turn.test.hyperme.sh docker compose up -d --build postgres turn-service
 ```
 
 - Health: http://localhost:8012/api/v1/health/
@@ -36,7 +36,7 @@ Without Docker:
 ```bash
 cd products/turn
 uv run pytest -q
-# Needs TURN_AUTH_SECRET + TURN_RELAY_HOST; DATABASE_URL + optional Kafka for a live process:
+# Needs TURN_AUTH_SECRET + TURN_RELAY_HOST; DATABASE_URL for a live process:
 uv run python -m turn_service.main
 ```
 

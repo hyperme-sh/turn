@@ -83,7 +83,7 @@ Unsigned / failed allocate: keep STUN + `/gun` (s3r.ch already does this). Do no
 
 | Env | Role |
 | --- | --- |
-| `TURN_AUTH_SECRET` | Shared coturn `use-auth-secret`. **Fail closed** if missing (503). Not git, not Gun, not Kafka. |
+| `TURN_AUTH_SECRET` | Shared coturn `use-auth-secret`. **Fail closed** if missing (503). Not git, not Gun, not the event bus. |
 | `TURN_RELAY_HOST` | Public hostname for `turn:` / `turns:` URLs. **Fail closed** if missing (503). Local/dev and lab must set this explicitly (e.g. `turn.test.hyperme.sh`). No `turn.example.com` placeholder default. |
 | `TURN_UDP_PORT` | Default `3478` |
 | `TURN_TLS_PORT` | Default `443` |
