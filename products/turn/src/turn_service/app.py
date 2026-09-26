@@ -142,6 +142,9 @@ def create_app(
     app.include_router(turn_router, prefix="/api/v1")
     add_optional_service_cors(app, env_var="TURN_SERVICE_CORS_ORIGINS")
     logger.info("TURN allocate service: health + /api/v1/turn/allocate + optional CORS")
+    from api.infrastructure.metrics import install_http_metrics
+
+    install_http_metrics(app)
     return app
 
 
