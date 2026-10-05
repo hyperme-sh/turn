@@ -28,4 +28,4 @@ ARG BUILT_AT=
 ENV GIT_SHA=${GIT_SHA}
 ENV BUILT_AT=${BUILT_AT}
 WORKDIR /app/products/turn
-CMD ["uv", "run", "--project", "/app/products/turn", "python", "-m", "turn_service.main"]
+CMD ["/app/.venv/bin/python", "-m", "turn_service.main"]
