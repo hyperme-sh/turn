@@ -1,4 +1,4 @@
-"""POST /api/v1/turn/allocate — path A URI contract."""
+"""POST /api/v1/turn/allocate — the TURN allocate URI contract."""
 
 from __future__ import annotations
 

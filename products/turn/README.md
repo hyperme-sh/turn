@@ -1,8 +1,8 @@
-# TURN allocate (path A)
+# TURN allocate
 
 First Panopticon **open product** on the client-mesh services plane. Copied from [`products/template/`](../template/). Mints time-limited TURN REST credentials so s3r.ch (and later peers) can consume a public allocate API. This is **not** Hypermesh rental, not Hyperme.sh, not a Gun seed.
 
-Product noun: **TURN allocate** / path A. This README does not define a marketing name.
+Product noun: **TURN allocate**. This README does not define a marketing name.
 
 Design references: FyberLabs/hypermesh-docs `open-services.md` (2026-09-02); FyberLabs/s3r.ch `docs/durable-graph-and-turn.md` (2026-09-08) URI contract. Integrator shape: [`docs/turn-allocate-v0.md`](docs/turn-allocate-v0.md). Plane spine §C (s3r.ch catalog): [`docs/multi-plane-spine-v0.md`](../../docs/multi-plane-spine-v0.md).
 
