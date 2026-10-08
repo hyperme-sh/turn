@@ -1,8 +1,8 @@
-# TURN allocate v0 (path A)
+# TURN allocate v0
 
 Integrator contract for s3r.ch (and later peers). In-repo only. Do not copy this onto s3r.ch pages.
 
-Locks: FyberLabs/hypermesh-docs `open-services.md` (2026-09-02); FyberLabs/s3r.ch `docs/durable-graph-and-turn.md` (2026-09-08) **URI contract** section. This service implements **path A** only. Path B interim (infra coturn) is out of this repo; if it exists later it must mint the same JSON so cutover is DNS/config. Plane spine: [`docs/multi-plane-spine-v0.md`](../../../docs/multi-plane-spine-v0.md) §C — TURN-class allocate. Browsers do not get Hypermesh WG.
+Locks: FyberLabs/hypermesh-docs `open-services.md` (2026-09-02); FyberLabs/s3r.ch `docs/durable-graph-and-turn.md` (2026-09-08) **URI contract** section. This service is the Panopticon TURN allocate. A standalone interim coturn in infra is out of this repo; if it exists later it must mint the same JSON so cutover is DNS/config. Plane spine: [`docs/multi-plane-spine-v0.md`](../../../docs/multi-plane-spine-v0.md) §C — TURN-class allocate. Browsers do not get Hypermesh WG.
 
 ## Endpoint
 
@@ -105,6 +105,6 @@ Unsigned / failed allocate: keep STUN + `/gun` (s3r.ch already does this). Do no
 
 ## Graduation
 
-Path B (if Chris wants a lab interim) must mint this same path and JSON. Cutover is allocate **base URL** and/or ICE hostname (CNAME), not a second client protocol. Metering / paid access can come later; the API stays public/open so others can sell the same shape.
+A standalone lab relay, if one is ever run, must mint this same path and JSON. Cutover is allocate **base URL** and/or ICE hostname (CNAME), not a second client protocol. Metering / paid access can come later; the API stays public/open so others can sell the same shape.
 
 Sequence: TURN allocate (this) → oracles → crypto payments. Wallet door parked.
