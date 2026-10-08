@@ -2,7 +2,7 @@
 
 Integrator contract for s3r.ch (and later peers). In-repo only. Do not copy this onto s3r.ch pages.
 
-Locks: FyberLabs/hypermesh-docs `open-services.md` (2026-09-02); FyberLabs/s3r.ch `docs/durable-graph-and-turn.md` (2026-09-08) **URI contract** section. This service implements **path A** only. Path B interim (infra coturn) is out of this repo; if it exists later it must mint the same JSON so cutover is DNS/config. Plane spine: [`docs/multi-plane-spine-v0.md`](../../../docs/multi-plane-spine-v0.md) §C — TURN-class allocate. Browsers do not get Hypermesh WG.
+Design references: FyberLabs/hypermesh-docs `open-services.md` (2026-09-02); FyberLabs/s3r.ch `docs/durable-graph-and-turn.md` (2026-09-08) **URI contract** section. This service implements **path A** only. Path B interim (infra coturn) is out of this repo; if it exists later it must mint the same JSON so cutover is DNS/config. Plane spine: [`docs/multi-plane-spine-v0.md`](../../../docs/multi-plane-spine-v0.md) §C — TURN-class allocate. Browsers do not get Hypermesh WG.
 
 ## Endpoint
 
@@ -24,7 +24,7 @@ Reuse Panopticon product patterns (marketplace tenant + API key / purpose grant)
 
 Rejects: missing key (401), Hypermesh `hm_gw_` / `hm_dev_` / `hm_site_` / `hm1.` identities, exchange JWT with `purpose=renter` or `purpose=ir`.
 
-**s3r.ch SIWE hop (later, not this slice):** s3r.ch login stays SIWE on the s3r.ch origin. That app verifies the session itself, then the **Next server** calls allocate with the product API key. Do not invent SIWE-as-Panopticon-login. Do not use Keycloak as s3r.ch login. Wallet door (SIWE↔Keycloak) stays parked.
+**s3r.ch SIWE hop (later, not this slice):** s3r.ch login stays SIWE on the s3r.ch origin. That app verifies the session itself, then the **Next server** calls allocate with the product API key. SIWE is not a Panopticon login. Do not use Keycloak as s3r.ch login. Wallet door (SIWE↔Keycloak) stays parked.
 
 Production gateway already validates `X-Api-Key` via `api-keys-service` and can mint the exchange JWT. This service also gates so it can run standalone for tests.
 
@@ -105,6 +105,6 @@ Unsigned / failed allocate: keep STUN + `/gun` (s3r.ch already does this). Do no
 
 ## Graduation
 
-Path B (if Chris wants a lab interim) must mint this same path and JSON. Cutover is allocate **base URL** and/or ICE hostname (CNAME), not a second client protocol. Metering / paid access can come later; the API stays public/open so others can sell the same shape.
+Path B (if a lab interim is wanted) must mint this same path and JSON. Cutover is allocate **base URL** and/or ICE hostname (CNAME), not a second client protocol. Metering / paid access can come later; the API stays public/open so others can sell the same shape.
 
 Sequence: TURN allocate (this) → oracles → crypto payments. Wallet door parked.
