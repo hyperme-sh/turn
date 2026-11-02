@@ -34,18 +34,13 @@ controlplane-db = { workspace = true }
 controlplane-events = { workspace = true }
 
 [tool.hatch.build.targets.wheel]
-only-include = ["src/turn_service"]
+packages = ["src/turn_service"]
 
 [tool.hatch.build.targets.sdist]
-include = ["src/turn_service"]
+include = ["/src", "/tests", "/scripts", "/tooling", "/integration", "/docs", "/pyproject.toml", "/README.md", "/SOURCE-MANIFEST.json", "/EXTRACTION.json", "/edge-routes.json"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
-pythonpath = [
-    "src",
-    "../../core/lib/controlplane-core/src",
-    "../../core/lib/controlplane-db/src",
-    "../../core/events/src",
-]
+pythonpath = ["src"]
 testpaths = ["tests"]
