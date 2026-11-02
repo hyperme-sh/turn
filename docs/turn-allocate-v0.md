@@ -1,8 +1,6 @@
 # TURN allocate v0
 
-Integrator contract for s3r.ch (and later peers). In-repo only. Do not copy this onto s3r.ch pages.
-
-Design references: FyberLabs/hypermesh-docs `open-services.md` (2026-09-02); FyberLabs/s3r.ch `docs/durable-graph-and-turn.md` (2026-09-08) **URI contract** section. This service is the Panopticon TURN allocate. A standalone interim coturn in infra is out of this repo; if it exists later it must mint the same JSON so cutover is DNS/config. Plane spine: [`docs/multi-plane-spine-v0.md`](../../../docs/multi-plane-spine-v0.md) §C — TURN-class allocate. Browsers do not get Hypermesh WG.
+Integrator contract for clients of the TURN allocation service.
 
 ## Endpoint
 
@@ -14,7 +12,7 @@ Compose host **8012**. Gateway edge prefix `/api/v1/turn`. Merged OpenAPI id `tu
 
 ### Auth
 
-Reuse Panopticon product patterns (marketplace tenant + API key / purpose grant), same family as Hypermesh IR — **machine/service**, not a Hypermesh lease.
+Authentication uses a marketplace tenant and a product API key or service-purpose grant. This is a machine/service endpoint.
 
 | Header | Required | Notes |
 | --- | --- | --- |
@@ -23,8 +21,6 @@ Reuse Panopticon product patterns (marketplace tenant + API key / purpose grant)
 | `Authorization: Bearer` | one of | Same API key, **or** a gateway-minted API-key exchange JWT with `purpose=service` |
 
 Rejects: missing key (401), Hypermesh `hm_gw_` / `hm_dev_` / `hm_site_` / `hm1.` identities, exchange JWT with `purpose=renter` or `purpose=ir`.
-
-**s3r.ch SIWE hop (later, not this slice):** s3r.ch login stays SIWE on the s3r.ch origin. That app verifies the session itself, then the **Next server** calls allocate with the product API key. SIWE is not a Panopticon login. Do not use Keycloak as s3r.ch login. Wallet door (SIWE↔Keycloak) stays parked.
 
 Production gateway already validates `X-Api-Key` via `api-keys-service` and can mint the exchange JWT. This service also gates so it can run standalone for tests.
 
