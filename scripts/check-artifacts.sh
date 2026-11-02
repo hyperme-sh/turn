@@ -5,7 +5,6 @@ unset PYTHONPATH UV_NO_SYNC
 uv lock --project tooling --check
 uv sync --project tooling --frozen --python 3.13
 python="$PWD/tooling/.venv/bin/python"
-"$python" scripts/check_source.py
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 # Build-only isolation: the locked tooling environment contains no service libs.

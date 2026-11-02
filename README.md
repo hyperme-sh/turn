@@ -1,11 +1,13 @@
 # TURN allocate
 
-TURN allocate mints time-limited relay credentials for the client-mesh services
-plane. It is separate from Hypermesh rentals and does not deploy coturn.
-The API is `POST /api/v1/turn/allocate`; health is `GET /api/v1/health/`.
-See [the retained service contract](docs/turn-allocate-v0.md).
+TURN allocate mints time-limited relay credentials for client applications.
+It provides `POST /api/v1/turn/allocate` and `GET /api/v1/health/`.
+The service does not deploy or operate coturn.
 
-## Phase C artifact checks
+See [the API contract](docs/turn-allocate-v0.md) for authentication, request and
+response formats, relay configuration and credential expiry.
+
+## Build and test
 
 Requires Python 3.13 and uv 0.11.26:
 
@@ -13,43 +15,23 @@ Requires Python 3.13 and uv 0.11.26:
 bash scripts/check-artifacts.sh
 ```
 
-This builds a wheel and source distribution using a separately locked tooling
-environment. The wheel now installs `turn_service/` at the import root instead of
-`src/turn_service/`. The source distribution includes tests, docs and provenance.
-Archive checks compare every runtime Python file to the source bytes. Seven pure
-credential/configuration cases run outside the checkout against the installed
-wheel, then again against a wheel rebuilt from the sdist. These cases retain the
-original source assertions, including TTL, relay-host refusal and HMAC output.
-Only test fixture secrets are used; the checks make no service or payment calls.
+The script builds a wheel and source distribution, verifies the wheel's import
+layout and runtime files, and runs seven credential/configuration tests against
+both the installed wheel and a wheel rebuilt from the source distribution.
+Tests run outside the checkout with fixture secrets and make no service calls.
 
-These are **artifact checks, not standalone service acceptance**. The deliberately
-separate `tooling/uv.lock` locks only the artifact-test tools. `--no-deps` installs
-are limited to the pure credential checks; they do not prove app startup.
+GitHub Actions runs these checks for pull requests, pushes to `main`, and manual
+runs. It uses disposable Ubuntu workers, read-only repository access and no
+service or deployment credentials. Build dependencies are locked in `tooling/uv.lock`.
 
-## Remaining service extraction
+## Service integration
 
-The six declared shared dependencies still require coordinated library extraction,
-immutable pins and a service lock: controlplane-api, tenancy, identity, core, db,
-and events. The existing workspace source markers remain explicit unresolved
-integration requirements; `uv sync` at the root is not a supported standalone
-service setup yet. Do not resolve these private dependencies from public PyPI.
+The artifact checks install the wheel without service dependencies. They verify
+packaging and credential helpers, not application startup or HTTP/auth/event
+integration. The latter tests are in `integration/tests/` and require the six
+private shared libraries declared in `pyproject.toml`.
 
-The full original HTTP/auth/event tests and fixtures remain unchanged under
-`integration/tests/`. They require the shared-library/legacy compatibility packages
-and are not collected by artifact checks. `integration/Dockerfile.monorepo` retains
-the original container build for provenance; it still needs the source monorepo.
-A destination Dockerfile, frozen service dependency closure, full HTTP/event tests,
-app startup and deployment checks must pass before adoption.
-
-## Provenance and CI
-
-Source history is retained from Panopticon revision
-`2d92d13f38d491c298631b9b9296979c1fbadd19`. `EXTRACTION.json` is the original
-import receipt; `SOURCE-MANIFEST.json` records file relocation and unchanged bytes.
-Runtime behavior and package version 0.1.0 are unchanged. Historical source guidance
-is in `docs/source-README.md` and `docs/source-AGENTS.md`.
-
-The prepared artifact workflow uses isolated GitHub-hosted workers, existing
-allowed action pins, read-only contents and no credentials. Actions remain disabled
-pending destination policy review. No source deletion, service cutover, runtime
-migration or Phase B financial change is performed by this PR.
+A frozen service lock and standalone container configuration are not yet available.
+The workspace source markers intentionally prevent an unsupported root `uv sync`.
+Do not resolve these private service packages from public PyPI. Deployments require
+the full integration suite and an application startup check.

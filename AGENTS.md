@@ -1,16 +1,14 @@
-# TURN extraction context
+# TURN development
 
-Read README.md and docs/turn-allocate-v0.md. Runtime is src/turn_service.
-Keep credential bytes, TTL/refusal behavior, tenant/auth and typed event contracts
-unchanged during mechanical extraction. SOURCE-MANIFEST.json records provenance.
+Read README.md and docs/turn-allocate-v0.md. Runtime code is in src/turn_service.
+Preserve credential bytes, TTL/refusal behavior, tenant/auth scope and typed event
+contracts when changing packaging or build tooling.
 
-Run bash scripts/check-artifacts.sh for archive layout and pure credential cases.
-The tooling lock does not establish service dependency closure. Never describe
---no-deps artifact tests as successful app startup or HTTP integration. The original
-service tests and monorepo Dockerfile remain under integration/ until shared
-libraries, immutable pins and a frozen service lock are ready.
+Run bash scripts/check-artifacts.sh for wheel layout and credential tests. The
+separate tooling lock and --no-deps tests do not verify app startup. Full HTTP,
+auth and event tests live in integration/tests and require the private shared
+libraries. Never resolve those dependencies from public PyPI.
 
-Private service package names must not be resolved from public PyPI. Keep workspace
-markers explicit until the reviewed private dependency pins replace them. Actions
-stay disabled until Infra's isolation policy review; use ubuntu-24.04, exact action
-pins and no deployment credentials for artifact checks.
+CI uses ubuntu-24.04, exact action SHAs, read-only contents and no deployment
+credentials. Keep internal migration planning and receipts in hypermesh-docs;
+repository documentation should describe the service and its development workflow.
