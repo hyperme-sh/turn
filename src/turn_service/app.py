@@ -76,7 +76,7 @@ def create_app(
 
     app = FastAPI(
         lifespan=lifespan,
-        title="(s)panopticon TURN allocate",
+        title="spanopticon TURN allocate",
         description=(
             "Open product: POST /api/v1/turn/allocate mints time-limited "
             "TURN REST credentials. Path A control plane only — does not "
@@ -129,7 +129,7 @@ def create_app(
             "description": (
                 "Same product API key as Bearer, or a gateway-minted "
                 "API-key exchange JWT with purpose=service. "
-                "Not Keycloak-as-s3r.ch-login. Not SIWE-as-(s)panopticon-login."
+                "Not Keycloak-as-s3r.ch-login. Not SIWE-as-spanopticon-login."
             ),
         }
         app.openapi_schema = schema
