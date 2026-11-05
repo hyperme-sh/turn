@@ -13,6 +13,15 @@ def check(root):
         if actual!=expected: raise ValueError(f'{file}: version {actual} differs from frozen {expected}; explicit owner authorization required')
         m=re.fullmatch(r'0\.(\d+)\.(\d+)',actual)
         if not m or int(m[1])>=24: raise ValueError(f'{file}: version is outside pre-0.24.0 policy')
+    tracked=subprocess.check_output(['git','ls-files','-z'],cwd=root).decode().split('\0')
+    for file in tracked:
+        if not file or file.startswith(('evidence/', 'releases/')): continue
+        path=root/file
+        if path.name=='uv.lock':
+            for package in tomllib.loads(path.read_text()).get('package',[]):
+                expected=policy.get('owned_dependency_versions',{}).get(package['name'])
+                if expected and package['version'] != expected:
+                    raise ValueError(f"{file}: {package['name']} {package['version']} differs from authorized {expected}")
     if os.environ.get('GITHUB_REF','').startswith('refs/tags/'):
         raise ValueError('Tags and publication require explicit owner authorization')
     return policy

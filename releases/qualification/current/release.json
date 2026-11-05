@@ -1,15 +1,15 @@
 {
   "schema_version": 1,
-  "line": "0.24",
+  "line": "0.1",
   "components": {
     "turn": {
-      "version": "0.24.0",
+      "version": "0.1.0",
       "contract": "contract.json",
       "contract_sha256": "0566c09b443326ca88e70af474cac3303e270dee1827235686f3636ef011752c",
       "artifact": {
         "kind": "package",
-        "uri": "urn:sha256:0f9cf84f336e6356069660a1662f31f903a8f95687b3bb8d07f94ff02afbe93b",
-        "sha256": "0f9cf84f336e6356069660a1662f31f903a8f95687b3bb8d07f94ff02afbe93b"
+        "uri": "urn:sha256:dc781527735713a9fe64c9ee630a718ac802a7f4468302fd79d336771ede7bfa",
+        "sha256": "dc781527735713a9fe64c9ee630a718ac802a7f4468302fd79d336771ede7bfa"
       }
     }
   }
