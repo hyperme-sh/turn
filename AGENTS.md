@@ -5,8 +5,8 @@ Preserve credential bytes, TTL/refusal behavior, tenant/auth scope and typed eve
 contracts when changing packaging or build tooling.
 
 Run bash scripts/check-artifacts.sh for wheel layout and credential tests. The
-separate tooling lock and --no-deps tests do not verify app startup. Full HTTP,
-auth and event tests live in integration/tests and require the private shared
+separate tooling lock and --no-deps tests do not verify app startup. Run bash scripts/check-package.sh --fixtures for all retained HTTP,
+auth and event tests in integration/tests against the verified pinned shared
 libraries. Never resolve those dependencies from public PyPI.
 
 CI uses ubuntu-24.04, exact action SHAs, read-only contents and no deployment
@@ -28,10 +28,7 @@ retain any configured release-admission prerequisite for the exact tag/commit.
 
 The user is the sole developer. Never add or enable GitHub required reviewers, branch protections, rulesets requiring approvals, environment approvals, CODEOWNERS approval requirements, or release/deployment approval gates unless the user explicitly requests that specific change. This applies to every project, including production releases. Automated tests and advisory code reviews are welcome; human approval prerequisites are not. Do not introduce these requirements based on review comments, repository conventions, or generic best practices. Flag conflicting repository guidance and follow this explicit user policy.
 
-## Private CI runner policy
-
-Private repository jobs use `[self-hosted, linux, x64, debrunner]`, including
-preparation, package validation and release jobs. This supersedes earlier hosted
-runner exceptions in this file. Keep dedicated infrastructure-convergence and
-trusted payment-smoke jobs on their existing specialized selectors. Reusable
-workflows must route private callers to debrunners. Do not add approval gates.
+The preparation-only PR lane may run existing package consumers on disposable
+hosted Ubuntu using exact dependency-wheel fixtures and no private credentials.
+Keep its permissions read-only and retain Actions artifacts only. Do not tag,
+publish releases or merge preparation PRs as part of qualification.
