@@ -1,5 +1,14 @@
 # TURN allocate
 
+## Current version authority
+
+Current development version: `0.1.0`. The services remain before the unreleased
+0.24.0 milestone. Earlier 0.24/1.0 preparation and publication notes below are
+historical and do not authorize those versions. Existing tags and historical
+artifacts remain untouched. Development uses exact source pins and rebuilt
+artifacts; no prior release is required. Version changes, tags and publication
+require the owner's explicit authorization to the agent.
+
 TURN allocate mints time-limited relay credentials for client applications.
 It provides `POST /api/v1/turn/allocate` and `GET /api/v1/health/`.
 The service does not deploy or operate coturn.
