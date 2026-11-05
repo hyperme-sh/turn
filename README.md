@@ -31,10 +31,12 @@ packaging and credential helpers, not application startup or HTTP/auth/event
 integration. The latter tests are in `integration/tests/` and require the six
 private shared libraries declared in `pyproject.toml`.
 
-A frozen service lock and standalone container configuration are not yet available.
-The workspace source markers intentionally prevent an unsupported root `uv sync`.
-Do not resolve these private service packages from public PyPI. Deployments require
-the full integration suite and an application startup check.
+The service now has a frozen standalone 0.24 dependency graph. Full Git revisions
+are embedded in package metadata; private packages are never resolved from public
+PyPI. `bash scripts/check-package.sh --fixtures` runs all 24 retained credential,
+HTTP/auth and event tests from source, an external wheel and a rebuilt sdist using
+verified artifacts from the pinned dependency owners. Container configuration,
+real database/provider integration and coturn operation remain separate work.
 
 ## Release channels
 
@@ -43,11 +45,26 @@ not create GitHub releases or tags. Historical `test-<commit>` prereleases remai
 qualification evidence and do not establish an accepted stable release.
 
 Stable publication requires an explicit `vMAJOR.MINOR.PATCH` tag, the exact
-successful main validation artifact, compatible declared contracts and an actual
-immutable stable baseline. The publisher independently verifies that evidence;
-successful caller jobs alone cannot establish acceptance. Missing evidence and
-first-stable bootstrap remain closed. Package qualification, coordinated consumer
+successful main validation artifact, compatible declared contracts and either an actual
+immutable stable baseline or the explicit verified initial-release path. The publisher independently verifies that evidence;
+successful caller jobs alone cannot establish acceptance. Missing evidence fails closed. Package qualification, coordinated consumer
 acceptance and runtime deployment remain separate.
+
+### Package preparation
+
+`bash scripts/check-package.sh --fixtures` runs the existing source, fresh-wheel
+and rebuilt-source-archive consumers without private Git credentials. Fixtures
+come from previously qualified immutable owner artifacts at the exact revisions
+pinned by this package; the manifest records their digests and source provenance. The verifier checks
+root metadata, the complete active lock graph and transitive wheel metadata.
+Explicit private extras and unrecognized conditional pins fail closed.
+
+The read-only pull-request workflow retains tested wheels, source archives and
+an artifact-derived runtime inventory as Actions artifacts. It does not publish
+releases. These are preparation evidence, not an accepted synchronized dependency
+baseline: the package and active dependencies are prepared as 0.24, while comparison against
+a qualified prior owner baseline remains separate work. Existing owner test boundaries
+and live/provider qualification requirements continue to apply.
 
 ## Test qualification and stable acceptance
 
@@ -65,11 +82,13 @@ that release exists. Stable publication remains closed without a valid baseline;
 first stable bootstrap and coordinated release qualification remain separate.
 No stable version, approval prerequisite or deployment is introduced here.
 
-### Actions qualification and stable publication
 
-Main merges and workflow completion do not publish GitHub test releases. Exact
-qualification files remain in Actions artifacts with finite retention. The pinned
-publisher independently verifies a real immutable stable baseline and refuses
-qualification snapshots, even if a caller job reports success. Existing valid
-stable records are retained; no release, version change, deployment or human
-approval prerequisite is introduced by this correction.
+### Initial stable declaration
+
+When there is no accepted stable release, the pinned admission workflow checks
+this repository's complete live release inventory and the exact owning package
+versions against `releases/candidate`. A stable release or incomplete inventory
+rejects this path. Candidate metadata identifies built artifacts; it does not
+establish an accepted baseline or publish anything. The exact-pinned publisher
+independently validates tested bytes and serializes any later explicit first
+stable publication. Test snapshots remain qualification evidence only.

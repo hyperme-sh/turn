@@ -4,16 +4,16 @@ build-backend = "hatchling.build"
 
 [project]
 name = "turn-service"
-version = "0.1.0"
+version = "0.24.0"
 requires-python = ">=3.13"
 description = "TURN allocate control plane: time-limited relay credentials (path A)"
 dependencies = [
-    "controlplane-api",
-    "controlplane-tenancy",
-    "controlplane-identity",
-    "controlplane-core",
-    "controlplane-db",
-    "controlplane-events",
+    "controlplane-api @ git+https://github.com/hyperme-sh/controlplane-api.git@c2122d98795452f54d56808d1d94f8b9dffb476f",
+    "controlplane-tenancy @ git+https://github.com/hyperme-sh/controlplane-tenancy.git@c8f01df2b475d92a41977161f8a72e095765481e",
+    "controlplane-identity @ git+https://github.com/hyperme-sh/controlplane-identity.git@94717d746f9d321dde1a44019c10e31acaee3204",
+    "controlplane-core @ git+https://github.com/hyperme-sh/controlplane-core.git@f75718584de811a1ef9fcc9226a67f073577b464",
+    "controlplane-db @ git+https://github.com/hyperme-sh/controlplane-db.git@6ee52fe3e775548956cada649715fdde80f6cd1d",
+    "controlplane-events @ git+https://github.com/hyperme-sh/controlplane-events.git@ae5aa86dc53b1a9e25ae4527fefeea6da6fb66ea",
 ]
 
 [dependency-groups]
@@ -25,22 +25,16 @@ dev = [
     "pytest-cov>=6.0.0",
 ]
 
-[tool.uv.sources]
-controlplane-api = { workspace = true }
-controlplane-tenancy = { workspace = true }
-controlplane-identity = { workspace = true }
-controlplane-core = { workspace = true }
-controlplane-db = { workspace = true }
-controlplane-events = { workspace = true }
+[tool.hatch.metadata]
+allow-direct-references = true
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/turn_service"]
 
 [tool.hatch.build.targets.sdist]
-include = ["/src", "/tests", "/scripts", "/tooling", "/integration", "/docs", "/pyproject.toml", "/README.md", "/edge-routes.json"]
+include = ["/releases", "/tests_artifacts", "/tests_tools", "/src", "/tests", "/scripts", "/tooling", "/integration", "/docs", "/pyproject.toml", "/uv.lock", "/README.md", "/edge-routes.json"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
-pythonpath = ["src"]
-testpaths = ["tests"]
+testpaths = ["tests", "integration/tests"]

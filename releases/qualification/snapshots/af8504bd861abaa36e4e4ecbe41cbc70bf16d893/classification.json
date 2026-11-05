@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "kind": "qualified-test-snapshot",
+  "stable_release": false,
+  "former_record_path": "releases/accepted",
+  "live_release_id": 434633689,
+  "live_tag": "test-af8504bd861abaa36e4e4ecbe41cbc70bf16d893",
+  "reason": "Test artifact qualification does not establish an accepted stable release."
+}

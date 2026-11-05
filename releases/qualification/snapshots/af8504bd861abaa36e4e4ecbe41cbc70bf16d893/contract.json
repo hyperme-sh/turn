@@ -1,0 +1,20 @@
+{
+  "coverage": "conservative complete packaged turn-service runtime and resources",
+  "packaged_file_sha256": {
+    "turn_service/__init__.py": "01e87681fb717a4c3bfad35291022351b9c4cc0595a2d1e3d5b4e228a3b195e8",
+    "turn_service/app.py": "bac8deae0e573b7979de2dd0590c749d902489c37a44797776a0354179bfe720",
+    "turn_service/auth.py": "6d82de2290f33aa548fd8a784172bffaab3815ce006c573768999ebfaa120d98",
+    "turn_service/credentials.py": "7e3d2b20c1185eca6518d468a4ec8a2867937558f82a94e4052aec75959c4f0b",
+    "turn_service/domain/__init__.py": "8ddd796d47c0f406e30135182261246ed1bc4e4bb37a8736d5cbec35ef426839",
+    "turn_service/domain/models.py": "c37becae734fab0ae89a939a751662af9e7fecd0006cef45e3a801853dcda3e2",
+    "turn_service/events.py": "8b056f99b78cdd1ee1c77a17dd7b8ffa4a31263c1bf01559804701edefde8bd7",
+    "turn_service/interfaces/__init__.py": "659fbe870114b3bf1b48558c8cdb1f2595db055d99c42651d99931b7ec631a4f",
+    "turn_service/interfaces/api/__init__.py": "7646dcdca8694d3d629f882a6f73789f5823d830caadc01d63968347ca98420f",
+    "turn_service/interfaces/api/routes.py": "98c9caffba895478a28a10b1c0ce5d71cddaad2231b5a6846f45dfca4c843d89",
+    "turn_service/main.py": "a58c2981647a8b008d5069d98c9eccc0c77be2c38f11075ade64ef0d0a84758c",
+    "turn_service/middleware.py": "62e3070e6e4e92064592bd8ee345b095156ec67ed7b023f9bb54cc950bb7c7cd",
+    "turn_service/settings.py": "f2f8c3cf0f39fa59ca19b3a7dd415321ebae3aafdc4277379a765a027c55cca9",
+    "turn_service/tenant.py": "caa09856750e0ccc1e7b33255b8bdf50575b859e2f8c82073bce0799a8695dfe"
+  },
+  "schema_version": 1
+}
