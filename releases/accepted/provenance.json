@@ -1,0 +1,21 @@
+{
+  "repository": "hyperme-sh/turn",
+  "revision": "af8504bd861abaa36e4e4ecbe41cbc70bf16d893",
+  "release_id": 434633689,
+  "immutable": true,
+  "tag": "test-af8504bd861abaa36e4e4ecbe41cbc70bf16d893",
+  "run_id": 41943927622,
+  "artifact_id": 13377945847,
+  "assets": {
+    "turn_service-0.1.0-py3-none-any.whl": "sha256:a389d7888bfb07a5277e9410a0b06acd5d4ad40d395e54199bedf83546613bdd",
+    "turn_service-0.1.0.tar.gz": "sha256:63c3c2606a4231b33372fec695430eea030822871de2c2f95b3cb7ae89bab1f4"
+  },
+  "published_release_url": "https://github.com/hyperme-sh/turn/releases/tag/test-af8504bd861abaa36e4e4ecbe41cbc70bf16d893",
+  "checks": [
+    "successful same-repository main-push package run",
+    "live Actions artifact digest",
+    "release bytes equal tested bytes",
+    "immutable release and tag revision",
+    "asset digests equal manifest"
+  ]
+}

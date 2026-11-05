@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "line": "0.1",
+  "components": {
+    "turn": {
+      "version": "0.1.0",
+      "contract": "contract.json",
+      "contract_sha256": "0566c09b443326ca88e70af474cac3303e270dee1827235686f3636ef011752c",
+      "artifact": {
+        "kind": "package",
+        "uri": "urn:sha256:a389d7888bfb07a5277e9410a0b06acd5d4ad40d395e54199bedf83546613bdd",
+        "sha256": "a389d7888bfb07a5277e9410a0b06acd5d4ad40d395e54199bedf83546613bdd"
+      }
+    }
+  }
+}
