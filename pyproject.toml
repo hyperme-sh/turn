@@ -32,7 +32,7 @@ allow-direct-references = true
 packages = ["src/turn_service"]
 
 [tool.hatch.build.targets.sdist]
-include = ["/src", "/tests", "/scripts", "/tooling", "/integration", "/docs", "/pyproject.toml", "/uv.lock", "/README.md", "/edge-routes.json"]
+include = ["/releases", "/tests_artifacts", "/tests_tools", "/src", "/tests", "/scripts", "/tooling", "/integration", "/docs", "/pyproject.toml", "/uv.lock", "/README.md", "/edge-routes.json"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
