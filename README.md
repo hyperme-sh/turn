@@ -31,10 +31,12 @@ packaging and credential helpers, not application startup or HTTP/auth/event
 integration. The latter tests are in `integration/tests/` and require the six
 private shared libraries declared in `pyproject.toml`.
 
-A frozen service lock and standalone container configuration are not yet available.
-The workspace source markers intentionally prevent an unsupported root `uv sync`.
-Do not resolve these private service packages from public PyPI. Deployments require
-the full integration suite and an application startup check.
+The service now has a frozen standalone 0.24 dependency graph. Full Git revisions
+are embedded in package metadata; private packages are never resolved from public
+PyPI. `bash scripts/check-package.sh --fixtures` runs all 24 retained credential,
+HTTP/auth and event tests from source, an external wheel and a rebuilt sdist using
+verified artifacts from the pinned dependency owners. Container configuration,
+real database/provider integration and coturn operation remain separate work.
 
 ## Release channels
 
@@ -50,3 +52,19 @@ organization policy may shorten it). Expired evidence fails closed: validate a
 new main revision. The publisher verifies the run, source, workflow and artifact
 digest independently of release metadata. Repository immutable releases must be
 enabled. See the [shared release contract](https://github.com/hyperme-sh/.github/blob/7749591fccd30d46ba9b0adabe82114001c9d0de/actions/release-channel/README.md).
+
+### Package preparation
+
+`bash scripts/check-package.sh --fixtures` runs the existing source, fresh-wheel
+and rebuilt-source-archive consumers without private Git credentials. Fixtures
+come from previously qualified immutable owner artifacts at the exact revisions
+pinned by this package; the manifest records their digests and source provenance. The verifier checks
+root metadata, the complete active lock graph and transitive wheel metadata.
+Explicit private extras and unrecognized conditional pins fail closed.
+
+The read-only pull-request workflow retains tested wheels, source archives and
+an artifact-derived runtime inventory as Actions artifacts. It does not publish
+releases. These are preparation evidence, not an accepted synchronized dependency
+baseline: the package and active dependencies are prepared as 0.24, while comparison against
+a qualified prior owner baseline remains separate work. Existing owner test boundaries
+and live/provider qualification requirements continue to apply.
