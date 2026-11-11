@@ -30,10 +30,12 @@ contracts when changing packaging or build tooling.
 Run bash scripts/check-artifacts.sh for wheel layout and credential tests. The
 separate tooling lock and --no-deps tests do not verify app startup. Run bash scripts/check-package.sh --fixtures for all retained HTTP,
 auth and event tests in integration/tests against the verified pinned shared
-libraries. Never resolve those dependencies from public PyPI.
+libraries. These are local or CI contract checks against pinned libraries,
+not host receipts. Do not run them against shared hosts. Never resolve
+those dependencies from public PyPI.
 
 CI uses ubuntu-24.04, exact action SHAs, read-only contents and no deployment
-credentials. Keep internal migration planning and receipts in hypermesh-docs;
+credentials. Keep internal migration planning and documentation evidence in hypermesh-docs;
 repository documentation should describe the service and its development workflow.
 
 ## Package publication permission boundary
@@ -63,6 +65,27 @@ preparation, package validation and release jobs. This supersedes earlier hosted
 runner exceptions in this file. Keep dedicated infrastructure-convergence and
 trusted payment-smoke jobs on their existing specialized selectors. Reusable
 workflows must route private callers to debrunners. Do not add approval gates.
+
+## Integration and receipt runs
+
+No agent runs integration tests or functional API receipts by hand on hosts
+or other shared resources, and none run those suites outside CI. On a pull
+request, agents run only unit and contract tests. CI may add a smoke check
+scoped to the services the pull request touches. A toggle or configuration
+change needs a unit or contract test for that change, not a full receipt or
+end-to-end suite.
+
+The full integration suite runs once as a nightly CI batch against main.
+That batch uses a single concurrency group and cancels any run it supersedes.
+When a nightly run fails on something whose issue is already closed, CI files
+a new issue for that failure and links the closed issue when one exists.
+
+Receipts and full integration results are not a Product Sign-off gate. Green
+CI and clean reviews are enough for Sign-off.
+
+Authorized CI workflows, including test-bundle publication and existing smoke
+or owner-integration jobs, may keep running in CI. Agents must not start or
+repeat those jobs by hand on shared hosts.
 
 ## Service deployments and binary provenance
 
