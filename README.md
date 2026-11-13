@@ -28,7 +28,9 @@ scheduled `turn-installed` lane; do not start that batch manually.
 The Dockerfile builds the locked runtime without Git credentials and installs
 TURN non-editably. Its final stage contains the runtime environment, runs as an
 unprivileged user, and receives relay secrets only through deployment configuration.
-It does not install or operate a relay.
+It does not install or operate a relay. TURN explicitly retains its existing
+PostgreSQL event publisher while adopting the public dependency graph; this
+preparation does not change the event table, schema or delivery transport.
 
 The read-only preparation CI job runs `bash scripts/check-distribution.sh`:
 
