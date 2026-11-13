@@ -7,6 +7,7 @@ from pathlib import Path, PurePosixPath
 import re
 import tarfile
 import tomllib
+import warnings
 from urllib.parse import urlsplit, parse_qs
 
 PUBLIC_GIT = {
@@ -58,7 +59,9 @@ def check_tree(root, *, source=False):
             raise ValueError('Hosted-only module in distribution: '+str(rel))
         if not path.is_file() or path.is_symlink():continue
         if path.suffix=='.py':
-            tree=ast.parse(path.read_text(errors='replace'))
+            with warnings.catch_warnings():
+                warnings.simplefilter('ignore', SyntaxWarning)
+                tree=ast.parse(path.read_text(errors='replace'))
             for node in ast.walk(tree):
                 names=([a.name for a in node.names] if isinstance(node,ast.Import)
                        else [node.module or ''] if isinstance(node,ast.ImportFrom) else [])
