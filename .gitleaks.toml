@@ -1,0 +1,14 @@
+[extend]
+useDefault = true
+
+[[rules]]
+id = "generic-api-key"
+[[rules.allowlists]]
+description = "Reviewed historical runtime-file SHA256 values, not credentials"
+condition = "AND"
+paths = ['''releases/(qualification/(current|snapshots/af8504bd861abaa36e4e4ecbe41cbc70bf16d893)|candidate)/contract\.json$''']
+regexTarget = "line"
+regexes = [
+  '''"turn_service/auth\.py": "6d82de2290f33aa548fd8a784172bffaab3815ce006c573768999ebfaa120d98"''',
+  '''"turn_service/credentials\.py": "7e3d2b20c1185eca6518d468a4ec8a2867937558f82a94e4052aec75959c4f0b"''',
+]
