@@ -8,28 +8,30 @@ Integrator contract for clients of the TURN allocation service.
 POST /api/v1/turn/allocate
 ```
 
-Compose host **8012**. Gateway edge prefix `/api/v1/turn`. Merged OpenAPI id `turn` (`/_upstream/turn/…`).
+The service path is `/api/v1/turn/allocate`. A reverse proxy may expose the same
+path; deployment-specific ports and upstream addresses are operator configuration.
 
 ### Auth
 
-Authentication uses a marketplace tenant and a product API key or service-purpose grant. This is a machine/service endpoint.
+Authentication uses a tenant and a product API key or service-purpose grant. This is a machine/service endpoint.
 
 | Header | Required | Notes |
 | --- | --- | --- |
-| `X-Tenant-ID` | yes | Marketplace tenant UUID |
-| `X-Api-Key` | one of | `prefix.secret` product API key. Hold this **server-side** in the Next app (or a thin product client). Never Gun. Never `localStorage`. Never `NEXT_PUBLIC_*`. |
+| `X-Tenant-ID` | yes | Tenant UUID |
+| `X-Api-Key` | one of | `prefix.secret` product API key. Keep this **server-side**; never put it in browser storage or public frontend configuration. |
 | `Authorization: Bearer` | one of | Same API key, **or** a gateway-minted API-key exchange JWT with `purpose=service` |
 
 Rejects: missing key (401), Hypermesh `hm_gw_` / `hm_dev_` / `hm_site_` / `hm1.` identities, exchange JWT with `purpose=renter` or `purpose=ir`.
 
-Production gateway already validates `X-Api-Key` via `api-keys-service` and can mint the exchange JWT. This service also gates so it can run standalone for tests.
+The service validates tenant and allocation authority even when a gateway also
+checks the request. A gateway session must explicitly have `purpose=service`.
 
 ### Request
 
 ```json
 {
   "ttlSec": 300,
-  "clientHint": "s3rch-peer"
+  "clientHint": "client-peer"
 }
 ```
 
@@ -45,10 +47,10 @@ Production gateway already validates `X-Api-Key` via `api-keys-service` and can 
   "iceServers": [
     {
       "urls": [
-        "turn:turn.test.hyperme.sh:3478",
-        "turns:turn.test.hyperme.sh:443"
+        "turn:relay.example.net:3478",
+        "turns:relay.example.net:443"
       ],
-      "username": "1757383200:s3rch-peer",
+      "username": "1788919500:client-peer",
       "credential": "<base64 HMAC-SHA1>"
     },
     {
@@ -70,37 +72,25 @@ Production gateway already validates `X-Api-Key` via `api-keys-service` and can 
 ```ts
 const { iceServers, expiresAt } = await allocate(...)
 pc = new RTCPeerConnection({ iceServers })
-// Re-allocate before expiresAt. Do not persist credential on Gun.
+// Re-allocate before expiresAt. Keep credentials ephemeral.
 ```
 
-Unsigned / failed allocate: keep STUN + `/gun` (s3r.ch already does this). Do not change live ICE in this PR.
+Handle allocation failure explicitly. STUN alone does not provide relay access.
 
 ## Config
 
 | Env | Role |
 | --- | --- |
-| `TURN_AUTH_SECRET` | Shared coturn `use-auth-secret`. **Fail closed** if missing (503). Not git, not Gun, not the event bus. |
-| `TURN_RELAY_HOST` | Public hostname for `turn:` / `turns:` URLs. **Fail closed** if missing (503). Local/dev and lab must set this explicitly (e.g. `turn.test.hyperme.sh`). No `turn.example.com` placeholder default. |
+| `TURN_AUTH_SECRET` | Shared coturn `use-auth-secret`. **Fail closed** if missing (503). Never commit it or put it on the event bus. |
+| `TURN_RELAY_HOST` | Public hostname for `turn:` / `turns:` URLs. **Fail closed** if missing (503). Local/dev and lab must set this explicitly (e.g. `relay.example.net`). No `turn.example.com` placeholder default. |
 | `TURN_UDP_PORT` | Default `3478` |
 | `TURN_TLS_PORT` | Default `443` |
 | `TURN_TTL_MAX_SEC` | Default `3600` |
 | `TURN_INCLUDE_STUN` | Default on |
 
-## Non-goals (this product / this PR)
+## Deployment boundary
 
-- No coturn process, Terraform, NSG, or GHCR relay image
-- No live s3r.ch ICE change
-- No wallet door / SIWE↔Keycloak
-- No oracles/validators on this door (next open product: `products/oracles`)
-- No crypto payments
-- No Hypermesh WG / Tailscale as browser relay
-- No Gun seed / snapshot on this product
-- No marketplace features, no Hypermesh lease/Checkout/Stripe on this door
-- No customer multi-tenant routers or a second marketplace
-- Azure App Service stays the s3r.ch **seed peer**, not TURN
-
-## Graduation
-
-A standalone lab relay, if one is ever run, must mint this same path and JSON. Cutover is allocate **base URL** and/or ICE hostname (CNAME), not a second client protocol. Metering / paid access can come later; the API stays public/open so others can sell the same shape.
-
-Sequence: TURN allocate (this) → oracles → crypto payments. Wallet door parked.
+The API does not deploy coturn, provision networking, or issue browser identity.
+Operators supply a reachable public relay hostname and a matching coturn shared
+secret. Tailnet and private IP relay hosts are refused. A deployment address change
+must preserve the allocation path and JSON contract.

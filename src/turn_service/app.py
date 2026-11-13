@@ -20,6 +20,7 @@ from controlplane_api.service_cors import add_optional_service_cors
 from controlplane_api.health import router as health_router
 from controlplane_api.version import router as version_router
 from controlplane_db.session import normalize_database_url
+from controlplane_events import PostgresEventPublisher
 from turn_service.interfaces.api.routes import router as turn_router
 from turn_service.middleware import TurnServiceDbMiddleware
 
@@ -65,6 +66,11 @@ def create_app(
                     )
 
             set_tenant_event_publisher(_ListSink())
+        elif settings.database_url and not settings.azure_service_bus_connection_string:
+            # Packaging must not migrate TURN's existing transport or database schema.
+            publisher = PostgresEventPublisher(settings.database_url, svc_name)
+            await publisher.start()
+            set_tenant_event_publisher(publisher)
         else:
             await install_tenant_event_publisher(service_name=svc_name)
 
@@ -76,11 +82,11 @@ def create_app(
 
     app = FastAPI(
         lifespan=lifespan,
-        title="spanopticon TURN allocate",
+        title="TURN allocation",
         description=(
-            "Open product: POST /api/v1/turn/allocate mints time-limited "
-            "TURN REST credentials. Path A control plane only — does not "
-            "deploy coturn, write Gun, or merge Hypermesh / s3r.ch login."
+            "POST /api/v1/turn/allocate returns time-limited relay credentials "
+            "for an authenticated tenant. The operator configures a public relay; "
+            "this API does not deploy or operate coturn."
         ),
         version="0.1.0",
     )

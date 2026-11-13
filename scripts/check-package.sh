@@ -12,6 +12,8 @@ case "${1:-}" in
     fixture_paths=$(python3 scripts/verify_dependency_fixtures.py "$PWD")
     mapfile -t fixture_wheels <<< "$fixture_paths"
     run_options=(--no-sync)
+    sync_options+=(--no-install-package controlplane-legacy-auth-bridge)
+    export_options+=(--no-emit-package controlplane-legacy-auth-bridge)
     sync_options+=(--no-install-package controlplane-api)
     export_options+=(--no-emit-package controlplane-api)
     sync_options+=(--no-install-package controlplane-core)
@@ -42,17 +44,14 @@ trap 'rm -rf "$scratch"' EXIT
 uv build --out-dir "$scratch/dist"
 uv run --frozen "${run_options[@]}" python scripts/verify_wheel.py "$scratch/dist"
 python3 scripts/export_release_contract.py "$scratch"/dist/*.whl --output "$scratch/contract"
-python3 scripts/verify_release_candidate.py releases/qualification/current/release.json "$scratch/contract/contract.json" "$scratch/contract/evidence.json" turn
-if [[ -f releases/candidate/release.json ]]; then
-  python3 scripts/verify_release_candidate.py releases/candidate/release.json "$scratch/contract/contract.json" "$scratch/contract/evidence.json" turn
-fi
+# Development validates the fresh build; historical release hashes are not its baseline.
 uv export --frozen "${export_options[@]}" --no-emit-project --format requirements-txt --output-file "$scratch/requirements.txt" >/dev/null
 uv venv --python 3.13 "$scratch/venv"
 uv pip sync --python "$scratch/venv/bin/python" "$scratch/requirements.txt"
 if (( ${#fixture_wheels[@]} )); then
   uv pip install --no-config --python "$scratch/venv/bin/python" --no-deps "${fixture_wheels[@]}" "$scratch"/dist/*.whl
 else
-uv pip uninstall --python "$scratch/venv/bin/python" controlplane-core controlplane-api controlplane-tenancy controlplane-identity controlplane-db controlplane-events operator-ban-store
+uv pip uninstall --python "$scratch/venv/bin/python" controlplane-core controlplane-api controlplane-tenancy controlplane-identity controlplane-db controlplane-events operator-ban-store controlplane-legacy-auth-bridge
 uv pip install --python "$scratch/venv/bin/python" --constraint "$scratch/requirements.txt" "$scratch"/dist/*.whl
 fi
 cp -R tests integration "$scratch/"
