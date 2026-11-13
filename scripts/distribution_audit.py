@@ -10,6 +10,7 @@ import tomllib
 from urllib.parse import urlsplit, parse_qs
 
 PUBLIC_GIT = {
+    'controlplane-legacy-auth-bridge': 'hyperme-sh/controlplane-identity',
     'controlplane-api': 'hyperme-sh/controlplane-api',
     'controlplane-core': 'hyperme-sh/controlplane-core',
     'controlplane-db': 'hyperme-sh/controlplane-db',
@@ -33,9 +34,14 @@ def git_inventory(root):
             continue
         parsed=urlsplit(source['git']);repo=parsed.path.removesuffix('.git').strip('/')
         revision=parsed.fragment
+        query=parse_qs(parsed.query)
+        subdirectory={'operator-ban-store':'core/user-service/contracts',
+            'controlplane-legacy-auth-bridge':'compatibility'}.get(package['name'])
+        expected_query={'rev':[revision]}
+        if subdirectory:expected_query['subdirectory']=[subdirectory]
         if (parsed.scheme!='https' or parsed.netloc!='github.com' or
             PUBLIC_GIT.get(package['name'])!=repo or not re.fullmatch('[0-9a-f]{40}',revision) or
-            parse_qs(parsed.query).get('rev')!=[revision]):
+            query!=expected_query):
             raise ValueError('Unreviewed Git dependency: '+package['name'])
         rows.append({'name':package['name'],'repository':repo,'revision':revision})
     if {r['name'] for r in rows}!=set(PUBLIC_GIT):
@@ -113,7 +119,6 @@ if __name__=='__main__':
     if args.mode=='source':result=source_audit(Path(args.path))
     elif args.mode=='image':
         root=Path(args.output);result=unpack_image(args.path,root)
-        # Third-party base files are inventoried/scanned for secrets; service modules are checked separately.
-        for app in root.glob('*/app'):check_tree(app)
+        check_tree(root)
     else:result=installed_inventory()
     print(json.dumps(result,sort_keys=True,indent=2))

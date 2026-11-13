@@ -32,6 +32,7 @@ revision; changing owners requires an explicit inventory update.
 | controlplane-events | hyperme-sh/controlplane-events |
 | controlplane-identity | hyperme-sh/controlplane-identity |
 | controlplane-tenancy | hyperme-sh/controlplane-tenancy |
+| controlplane-legacy-auth-bridge | hyperme-sh/controlplane-identity, compatibility |
 | operator-ban-store | hyperme-sh/user-service, core/user-service/contracts |
 
 Current owners are public under Apache-2.0. The inventory reports the actual

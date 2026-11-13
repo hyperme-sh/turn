@@ -6,6 +6,8 @@ scratch=$(mktemp -d)
 image="turn-preparation:$(git rev-parse HEAD)-$(basename "$scratch" | tr '[:upper:]' '[:lower:]')"
 cleanup() { docker image rm "$image" >/dev/null 2>&1 || true; rm -rf "$scratch"; }
 trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 mkdir "$scratch/source" "$scratch/tool" "$scratch/layers"
 git archive HEAD | tar -xf - -C "$scratch/source"
 "$python" scripts/distribution_audit.py source "$scratch/source"
