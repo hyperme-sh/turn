@@ -33,8 +33,8 @@ _ALLOCATE_SECURITY = [{"ApiKeyAuth": []}, {"BearerAuth": []}]
     description=(
         "Returns ICE servers with coturn use-auth-secret credentials "
         "(username expiry:id, HMAC-SHA1 password). Product API key or "
-        "purpose=service exchange JWT. Does not start coturn. Does not "
-        "write Gun. Shared secret is never returned."
+        "purpose=service exchange JWT, scoped to X-Tenant-ID. The relay host "
+        "must be public. Credentials expire; the shared secret is never returned."
     ),
 )
 async def allocate_turn(request: Request, body: AllocateRequest) -> AllocateResponse:
