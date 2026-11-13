@@ -65,3 +65,15 @@ def test_plain_dpkg_record_keeps_its_bytes_for_secret_scanning(tmp_path):
     compressed=tmp_path/'real.gz';compressed.write_bytes(b'\x1f\x8brest')
     audit.normalize_scan_names(tmp_path)
     assert compressed.is_file()
+
+
+def test_runtime_image_bytes_must_match_committed_source(tmp_path,monkeypatch):
+    from types import SimpleNamespace
+    source=tmp_path/'src';installed=tmp_path/'installed'
+    (source/'turn_service').mkdir(parents=True);installed.mkdir()
+    (source/'turn_service/app.py').write_text('x=1')
+    (installed/'app.py').write_text('x=1')
+    monkeypatch.setattr(audit.importlib.metadata,'distribution',lambda name:SimpleNamespace(locate_file=lambda path:installed))
+    audit.verify_runtime_source(source)
+    (installed/'app.py').write_text('x=2')
+    with pytest.raises(ValueError,match='differs'):audit.verify_runtime_source(source)

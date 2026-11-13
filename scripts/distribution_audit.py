@@ -1,5 +1,6 @@
 """Static source/image checks and license inventory. Never publishes anything."""
 import argparse
+import hashlib
 import ast
 import importlib.metadata
 import json
@@ -115,6 +116,15 @@ def normalize_scan_names(root):
                 path.rename(target)
 
 
+def verify_runtime_source(source):
+    installed=Path(importlib.metadata.distribution('turn-service').locate_file('turn_service'))
+    def files(root):
+        return {str(p.relative_to(root)):hashlib.sha256(p.read_bytes()).hexdigest()
+                for p in root.rglob('*') if p.is_file() and '__pycache__' not in p.parts and p.suffix!='.pyc'}
+    expected=files(source/'turn_service')
+    if not expected or files(installed)!=expected:raise ValueError('Image runtime differs from committed source')
+
+
 def installed_inventory():
     rows=[]
     for dist in importlib.metadata.distributions():
@@ -136,5 +146,7 @@ if __name__=='__main__':
         root=Path(args.output);result=unpack_image(args.path,root)
         check_tree(root)
         normalize_scan_names(root)
-    else:result=installed_inventory()
+    else:
+        if args.path:verify_runtime_source(Path(args.path))
+        result=installed_inventory()
     print(json.dumps(result,sort_keys=True,indent=2))
