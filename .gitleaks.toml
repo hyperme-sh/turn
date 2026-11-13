@@ -12,3 +12,10 @@ regexes = [
   '''"turn_service/auth\.py": "6d82de2290f33aa548fd8a784172bffaab3815ce006c573768999ebfaa120d98"''',
   '''"turn_service/credentials\.py": "7e3d2b20c1185eca6518d468a4ec8a2867937558f82a94e4052aec75959c4f0b"''',
 ]
+
+[[rules.allowlists]]
+description = "Public signing fingerprint from the pinned official Python base image"
+condition = "AND"
+paths = ['image-config\.json$']
+regexTarget = "line"
+regexes = ['GPG_KEY=7169605F62C751356D054A26A821E680E5FA6305']

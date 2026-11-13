@@ -99,8 +99,20 @@ def unpack_image(archive, destination):
                     # No links/devices are materialized; scan regular bytes in every layer.
                     if member.isfile() or member.isdir():members.append(member)
                 layer.extractall(target,members=members,filter='data')
-        (destination/"image-config.json").write_text(json.dumps(config))
+        (destination/"image-config.json").write_text(json.dumps(config,indent=2))
         return {"layers":len(manifest[0]["Layers"]),"user":config["config"]["User"]}
+
+
+def normalize_scan_names(root):
+    # dpkg alternatives records may end in .gz although their bytes are plain text.
+    # Preserve all bytes but prevent extension-based archive decoding from skipping them.
+    for path in root.rglob('*.gz'):
+        if path.is_file() and not path.is_symlink():
+            with path.open('rb') as stream:magic=stream.read(2)
+            if magic!=b'\x1f\x8b':
+                target=path.with_name(path.name+'.scan-text')
+                if target.exists():raise ValueError('Scan path collision')
+                path.rename(target)
 
 
 def installed_inventory():
@@ -123,5 +135,6 @@ if __name__=='__main__':
     elif args.mode=='image':
         root=Path(args.output);result=unpack_image(args.path,root)
         check_tree(root)
+        normalize_scan_names(root)
     else:result=installed_inventory()
     print(json.dumps(result,sort_keys=True,indent=2))

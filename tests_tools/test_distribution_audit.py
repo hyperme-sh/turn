@@ -56,3 +56,12 @@ def test_layer_traversal_is_rejected(tmp_path):
     archive.write_bytes(tar_bytes({'manifest.json':b'[{"Config":"c","Layers":["a"]}]',
         'c':b'{"config":{"User":"65532:65532"}}','a':tar_bytes({'../outside':b'bad'})}))
     with pytest.raises(ValueError,match='Unsafe'):audit.unpack_image(archive,tmp_path/'layers')
+
+
+def test_plain_dpkg_record_keeps_its_bytes_for_secret_scanning(tmp_path):
+    path=tmp_path/'builtins.7.gz';path.write_bytes(b'plain alternatives metadata')
+    audit.normalize_scan_names(tmp_path)
+    assert (tmp_path/'builtins.7.gz.scan-text').read_bytes()==b'plain alternatives metadata'
+    compressed=tmp_path/'real.gz';compressed.write_bytes(b'\x1f\x8brest')
+    audit.normalize_scan_names(tmp_path)
+    assert compressed.is_file()

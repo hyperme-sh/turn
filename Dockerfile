@@ -7,6 +7,8 @@ COPY pyproject.toml uv.lock README.md ./
 COPY src src
 # All locked Git revisions are public. No credential mounts or build arguments.
 RUN uv sync --frozen --no-dev --no-editable
+# Notebook browser bundles are not part of this API runtime. Keep package licenses.
+RUN rm -rf /app/.venv/share/jupyter
 RUN --network=none .venv/bin/python -c "import turn_service.app"
 
 FROM python:3.13-slim-bookworm@sha256:281d39ff02e3b389401586134ff9e6572954687822a58055ec07a60ded4e0b7f
