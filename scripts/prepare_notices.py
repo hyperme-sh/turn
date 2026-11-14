@@ -49,6 +49,12 @@ def prepare(output, supplements, distributions=None):
             source, record = supplements_by_name[key]
             if record['version'] != dist.version:
                 raise ValueError('Notice supplement version mismatch: ' + name)
+            for filename, digest in record.get('runtime_sha256', {}).items():
+                path = PurePosixPath(filename)
+                if path.is_absolute() or '..' in path.parts:
+                    raise ValueError('Unsafe supplemental runtime path')
+                if hashlib.sha256(Path(dist.locate_file(filename)).read_bytes()).hexdigest() != digest:
+                    raise ValueError('Supplemental licensed runtime changed: ' + name)
             for filename, digest in record['files'].items():
                 if Path(filename).name != filename:
                     raise ValueError('Unsafe supplement filename')

@@ -16,6 +16,11 @@ reject missing texts, stale supplemental versions and changed text hashes.
 Final-image checks compare the entire inventory with installed names/versions
 and verify every copied text. Streamlit 1.66.1 needs its unchanged upstream
 LICENSE/NOTICES supplement; the exact commit and hashes are recorded beside it.
+The compatibility bridge supplement comes from its exact locked identity-owner
+revision. operator-ban-store's locked revision predates its owner's LICENSE;
+the source record identifies the later licensed owner revision and the identical
+runtime Git tree in both revisions. Every installed runtime file is hash-checked
+against that licensed source; no dependency or behavior is changed.
 Verbatim supplements live under `.github/workflows/third-party-notices`.
 Base-image notices remain in their original system locations.
 
