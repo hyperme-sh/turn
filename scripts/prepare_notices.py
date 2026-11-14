@@ -49,7 +49,16 @@ def prepare(output, supplements, distributions=None):
             source, record = supplements_by_name[key]
             if record['version'] != dist.version:
                 raise ValueError('Notice supplement version mismatch: ' + name)
-            for filename, digest in record.get('runtime_sha256', {}).items():
+            runtime = record.get('runtime_sha256', {})
+            if runtime:
+                roots = {PurePosixPath(path).parts[0] for path in runtime}
+                installed = {str(path) for path in dist.files or []
+                             if PurePosixPath(str(path)).parts[0] in roots
+                             and '__pycache__' not in PurePosixPath(str(path)).parts
+                             and not str(path).endswith('.pyc')}
+                if installed != set(runtime):
+                    raise ValueError('Supplemental licensed runtime inventory changed: ' + name)
+            for filename, digest in runtime.items():
                 path = PurePosixPath(filename)
                 if path.is_absolute() or '..' in path.parts:
                     raise ValueError('Unsafe supplemental runtime path')
