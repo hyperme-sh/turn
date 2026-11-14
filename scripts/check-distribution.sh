@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 python=$(uv python find 3.13)
 scratch=$(mktemp -d)
-image="turn-preparation:$(git rev-parse HEAD)-$(basename "$scratch" | tr '[:upper:]' '[:lower:]')"
+image="ghcr.io/hyperme-sh/turn/runtime:preparation-$(git rev-parse HEAD)-$(basename "$scratch" | tr '[:upper:]' '[:lower:]')"
 cleanup() { docker image rm "$image" >/dev/null 2>&1 || true; rm -rf "$scratch"; }
 trap cleanup EXIT
 trap 'exit 130' INT

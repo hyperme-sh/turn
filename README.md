@@ -40,11 +40,11 @@ The read-only preparation CI job runs `bash scripts/check-distribution.sh`:
 - print installed dependency licenses, notices and source references.
 
 Temporary images and scan directories are removed after success or failure.
-Nothing is uploaded or published. The existing artifact-cleanup PR owns removal
-of the older package publication workflows.
+Nothing is uploaded or published. Preparation uses a GHCR-named local image;
+there is no package/snapshot distribution or registry push.
 
-[Preparation status](docs/public-preparation.md) records the missing owner license
-and notice. Successful checks do not authorize redistribution. Repository/image
+[Preparation status](docs/public-preparation.md) records the Apache-2.0 owner
+license, copied dependency notices and remaining source/history follow-ups. Successful checks do not authorize redistribution. Repository/image
 publication is tracked separately in [Infra #993](https://github.com/FyberLabs/infra/issues/993).
 TEST services use a moving channel and compatible independent patches; exact
 source hashes identify what the checks built, not a deployment pin.

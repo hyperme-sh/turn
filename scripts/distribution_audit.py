@@ -138,6 +138,28 @@ def installed_inventory():
     return sorted(rows,key=lambda row:row['name'].lower())
 
 
+def verify_notice_bundle(directory, distributions):
+    index = json.loads((directory / 'third-party/index.json').read_text())
+    actual = {(row['name'], row['version']) for row in index}
+    expected = {(row['name'], row['version']) for row in distributions}
+    if actual != expected or len(actual) != len(index):
+        raise ValueError('Notice inventory differs from installed distributions')
+    for name in ('LICENSE', 'NOTICE'):
+        if not (directory / name).is_file() or not (directory / name).read_bytes():
+            raise ValueError('Missing owner license or notice')
+    for row in index:
+        key = re.sub(r'[-_.]+', '-', row['name']).lower()
+        if not re.fullmatch('[a-z0-9][a-z0-9-]*', key) or not row['texts']:
+            raise ValueError('Invalid notice identity or empty text inventory')
+        for record in row['texts'].values():
+            filename = record['file']
+            if Path(filename).name != filename:
+                raise ValueError('Unsafe notice filename')
+            path = directory / 'third-party' / key / filename
+            if hashlib.sha256(path.read_bytes()).hexdigest() != record['sha256']:
+                raise ValueError('Installed notice bytes differ from index')
+
+
 if __name__=='__main__':
     parser=argparse.ArgumentParser();parser.add_argument('mode',choices=['source','image','installed'])
     parser.add_argument('path',nargs='?');parser.add_argument('--output');args=parser.parse_args()
@@ -149,4 +171,5 @@ if __name__=='__main__':
     else:
         if args.path:verify_runtime_source(Path(args.path))
         result=installed_inventory()
+        verify_notice_bundle(Path("/usr/share/doc/turn-service"), result)
     print(json.dumps(result,sort_keys=True,indent=2))
