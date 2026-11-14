@@ -3,7 +3,7 @@ Copyright 2026 Fyber Labs
 
 Licensed under the Apache License, Version 2.0. See LICENSE.
 
-The dependency notice, source and history tooling is adapted from hyperme-sh/product-template,
+The dependency notice, source, history and publication tooling is adapted from hyperme-sh/product-template,
 also licensed under Apache-2.0. Controlplane dependencies retain their own terms.
 Third-party software is not relicensed by this file. Copied upstream texts and
 an installed-version inventory are included under /usr/share/doc/turn-service/third-party.

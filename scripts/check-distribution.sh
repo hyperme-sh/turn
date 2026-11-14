@@ -4,7 +4,13 @@ cd "$(dirname "$0")/.."
 python=$(uv python find 3.13)
 scratch=$(mktemp -d)
 image="ghcr.io/hyperme-sh/turn/runtime:preparation-$(git rev-parse HEAD)-$(basename "$scratch" | tr '[:upper:]' '[:lower:]')"
-cleanup() { docker image rm "$image" >/dev/null 2>&1 || true; rm -rf "$scratch"; }
+qualified=false
+cleanup() {
+  if [[ "$qualified" != true || -z "${QUALIFIED_IMAGE_OUTPUT:-}" ]]; then
+    docker image rm "$image" >/dev/null 2>&1 || true
+  fi
+  rm -rf -- "$scratch"
+}
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
@@ -52,3 +58,15 @@ docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-
   --entrypoint /app/.venv/bin/python "$image" -I /sources-audit.py verify /usr/share/doc/turn-service/sources
 bash scripts/check-library-replacement.sh "$image"
 printf 'Source and container checks passed for %s. Publication remains separately authorized.\n' "$(git rev-parse HEAD)"
+
+# Opt-in handoff only after every qualification step has succeeded.
+if [[ -n "${QUALIFIED_IMAGE_OUTPUT:-}" ]]; then
+  "$python" - "$image" "$(git rev-parse HEAD)" "$QUALIFIED_IMAGE_OUTPUT" <<'PYTHON'
+import json, subprocess, sys
+from pathlib import Path
+image, revision, output = sys.argv[1:]
+image_id = subprocess.check_output(['docker', 'image', 'inspect', image, '--format', '{{.Id}}'], text=True).strip()
+Path(output).write_text(json.dumps({'image': image, 'image_id': image_id, 'revision': revision}) + '\n')
+PYTHON
+  qualified=true
+fi
