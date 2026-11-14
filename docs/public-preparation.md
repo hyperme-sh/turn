@@ -1,21 +1,29 @@
 # Source and container preparation
 
 This repository's preparation is tracked in TURN #17. It does not change visibility,
-registry settings, release versions, or legal terms. Infra #993 owns later publication.
+registry settings or release versions. Infra #993 specifies Apache-2.0 owner licensing and owns later publication.
 
 ## License and notices
 
-TURN currently has no root LICENSE or NOTICE file. The planned Apache-2.0 license
-and copyright/notice text need the owner's decision before redistribution. This
-change does not infer a license from sibling repositories. Publication remains
-blocked by that missing decision even when engineering preparation CI passes.
+TURN now includes the Apache-2.0 LICENSE and owner NOTICE specified by Infra #993.
+They are copied unchanged into internal builds and the runtime image; third-party
+components retain their own terms. No existing license was replaced.
 
-The image inventory lists each installed Python distribution's version, declared
-license/classifiers, bundled license/notice paths, and direct source reference.
-Missing or ambiguous third-party declarations require review before publication;
-a metadata declaration alone does not establish redistribution rights. Dependency
-license and notice files remain in the installed environment. Base-image package
-copyright files remain in the final image's `/usr/share/doc` tree.
+The image carries a generated inventory under
+`/usr/share/doc/turn-service/third-party`, copying each installed distribution's
+license/LICENCE/NOTICE/COPYING texts and bundled subcomponent texts. Build checks
+reject missing texts, stale supplemental versions and changed text hashes.
+Final-image checks compare the entire inventory with installed names/versions
+and verify every copied text. Streamlit 1.66.1 needs its unchanged upstream
+LICENSE/NOTICES supplement; the exact commit and hashes are recorded beside it.
+Verbatim supplements live under `.github/workflows/third-party-notices`.
+Base-image notices remain in their original system locations.
+
+Notice preservation does not complete all distribution obligations. The locked
+graph includes certifi 2026.10.23, jwcrypto 1.6.1, orjson 3.13.0 and psycopg /
+psycopg-binary 3.3.8 with LGPL/MPL terms. Corresponding-source/native provenance
+and replacement preparation remain separate follow-ups; product-template's
+psycopg 3.3.7 source mapping must not be reused for this different wheel.
 
 ## Dependency visibility
 

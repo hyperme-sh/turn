@@ -6,6 +6,8 @@ build-backend = "hatchling.build"
 name = "turn-service"
 version = "0.1.0"
 requires-python = ">=3.13"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
 description = "TURN allocate control plane: time-limited relay credentials (path A)"
 dependencies = [
     "controlplane-legacy-auth-bridge @ git+https://github.com/hyperme-sh/controlplane-identity.git@8b137e958c0084abe56c1c71c145b6e6bc22783c#subdirectory=compatibility",
@@ -33,7 +35,7 @@ allow-direct-references = true
 packages = ["src/turn_service"]
 
 [tool.hatch.build.targets.sdist]
-include = ["/releases", "/tests_artifacts", "/tests_tools", "/src", "/tests", "/scripts", "/tooling", "/integration", "/docs", "/pyproject.toml", "/uv.lock", "/README.md", "/edge-routes.json"]
+include = ["/LICENSE", "/NOTICE", "/releases", "/tests_artifacts", "/tests_tools", "/src", "/tests", "/scripts", "/tooling", "/integration", "/docs", "/pyproject.toml", "/uv.lock", "/README.md", "/edge-routes.json"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

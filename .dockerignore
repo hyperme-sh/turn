@@ -7,3 +7,12 @@
 !src/**
 **/__pycache__
 **/*.pyc
+
+!LICENSE
+!NOTICE
+!scripts/
+!scripts/prepare_notices.py
+!.github/
+!.github/workflows/
+!.github/workflows/third-party-notices/
+!.github/workflows/third-party-notices/**

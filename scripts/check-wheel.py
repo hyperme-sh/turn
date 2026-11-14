@@ -11,6 +11,10 @@ with zipfile.ZipFile(wheel) as archive:
     runtime = {name for name in names if '.dist-info/' not in name}
     if len(names) != len(set(names)) or runtime != set(expected):
         raise SystemExit(f'Unexpected wheel layout: {sorted(runtime)}')
+    for filename in ('LICENSE', 'NOTICE'):
+        bundled, = [name for name in names if name.endswith('.dist-info/licenses/' + filename)]
+        if archive.read(bundled) != (root / filename).read_bytes():
+            raise SystemExit('Owner legal text differs in wheel: ' + filename)
     for name, content in expected.items():
         if archive.read(name) != content:
             raise SystemExit(f'Runtime bytes changed in wheel: {name}')
