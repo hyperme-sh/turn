@@ -18,3 +18,9 @@ and external archives. Matching is not an exhaustive confidentiality review.
 Publication stays uncleared until separately authorized historical-content
 treatment and publication work are complete. This is a reporting status, not a
 new human approval requirement or GitHub protection setting.
+
+The initial CI secret scan had 11 matches: one known public Python signing
+fingerprint, two TURN runtime-file SHA-256 values and eight migration-file
+SHA-256 values. Each hash was checked against reachable source or wheel bytes.
+Exceptions are limited to those exact historical object/member IDs and values
+or manifest fields. No historical source or credential category is excluded.
