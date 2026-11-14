@@ -13,12 +13,16 @@ RUN --network=none .venv/bin/python -c "import turn_service.app"
 COPY scripts/prepare_notices.py /build/prepare_notices.py
 COPY .github/workflows/third-party-notices /build/notices
 RUN --network=none .venv/bin/python /build/prepare_notices.py /build/output /build/notices
+COPY scripts/prepare_sources.py /build/prepare_sources.py
+COPY sources/ /build/sources/
+RUN --network=none .venv/bin/python /build/prepare_sources.py verify /build/sources
 
 FROM python:3.13-slim-bookworm@sha256:281d39ff02e3b389401586134ff9e6572954687822a58055ec07a60ded4e0b7f
 WORKDIR /app
 COPY --from=builder /app/.venv /app/.venv
 COPY --from=builder /build/output /usr/share/doc/turn-service/third-party
 COPY LICENSE NOTICE /usr/share/doc/turn-service/
+COPY --from=builder /build/sources /usr/share/doc/turn-service/sources
 ARG SOURCE_SHA
 LABEL org.opencontainers.image.licenses="Apache-2.0" \
       org.opencontainers.image.source="https://github.com/hyperme-sh/turn" \

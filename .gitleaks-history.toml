@@ -1,0 +1,28 @@
+[extend]
+useDefault = true
+
+[[rules]]
+id = "generic-api-key"
+[[rules.allowlists]]
+description = "Known public Python signing fingerprint in one immutable historical Dockerfile"
+condition = "AND"
+paths = ['61c6a65e10a3db878be7be9e7bd389e330c33a72\.txt$']
+regexTarget = "secret"
+regexes = ['^7169605F62C751356D054A26A821E680E5FA6305$']
+
+[[rules.allowlists]]
+description = "Verified runtime file hashes in one immutable historical contract"
+condition = "AND"
+paths = ['db0d7b2d2f9ccb9b128405fa15f5f1750fb41dc7\.txt$']
+regexTarget = "line"
+regexes = [
+  '"turn_service/auth\.py": "6d82de2290f33aa548fd8a784172bffaab3815ce006c573768999ebfaa120d98"',
+  '"turn_service/credentials\.py": "7e3d2b20c1185eca6518d468a4ec8a2867937558f82a94e4052aec75959c4f0b"',
+]
+
+[[rules.allowlists]]
+description = "Verified file SHA256 values in two immutable historical migration manifests"
+condition = "AND"
+paths = ['(8405ab8edeba907e7b9aa24566c3816391948f58|a9a0cf5e24f02041ff8e0a7af92920495cb55481)-68\.txt$']
+regexTarget = "line"
+regexes = ['"versions/(20250330_0002_keycloak_sub_nullable_password|20250330_0011_api_keys|20260907_0015_site_machine_tokens|20260925_0037_api_key_last_used)\.py": "[0-9a-f]{64}"']

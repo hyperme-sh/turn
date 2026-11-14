@@ -16,3 +16,7 @@
 !.github/workflows/
 !.github/workflows/third-party-notices/
 !.github/workflows/third-party-notices/**
+
+!scripts/prepare_sources.py
+!sources/
+!sources/**

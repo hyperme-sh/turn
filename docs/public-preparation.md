@@ -24,11 +24,12 @@ against that licensed source; no dependency or behavior is changed.
 Verbatim supplements live under `.github/workflows/third-party-notices`.
 Base-image notices remain in their original system locations.
 
-Notice preservation does not complete all distribution obligations. The locked
-graph includes certifi 2026.10.23, jwcrypto 1.6.1, orjson 3.13.0 and psycopg /
-psycopg-binary 3.3.8 with LGPL/MPL terms. Corresponding-source/native provenance
-and replacement preparation remain separate follow-ups; product-template's
-psycopg 3.3.7 source mapping must not be reused for this different wheel.
+The [source/replacement preparation](../licenses/SOURCES.md) now carries exact
+archives for the five recorded LGPL/MPL distributions, all 15 bundled native
+libraries and their build scripts. It uses TURN's own psycopg-binary 3.3.8 wheel
+hashes and upstream build metadata. Container checks bind installed bytes to
+these records and exercise recipient modifications without network access.
+No full bit-identical native rebuild or publication clearance is claimed.
 
 ## Dependency visibility
 
@@ -61,6 +62,8 @@ removed by a later layer. Source and installed service files are checked for
 private directories, payment-provider modules and embedded deployment addresses.
 The build context is allowlisted and has no Git metadata or local environment files.
 
-Historical Git and any previously published images need their own publication
-review under Infra #993. No claim is made about deployed services, live relay
+The [reachable-history review](history-review.md) now inventories fetched refs
+and scans historical bytes in CI. Historical hosted implementation remains
+uncleared for public source distribution; no refs are changed. Any previously
+published images remain outside this current-image review. No claim is made about deployed services, live relay
 reachability, or the state of those historical distributions.
