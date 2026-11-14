@@ -1,0 +1,80 @@
+# Inactive preparation template. Install as a workflow only in an authorized activation change.
+name: GHCR runtime publication
+on:
+  push:
+    branches: [main]
+  release:
+    types: [published]
+permissions:
+  contents: read
+concurrency:
+  group: ghcr-runtime-${{ github.event_name }}
+  cancel-in-progress: false
+jobs:
+  release-admission:
+    if: github.event_name == 'release'
+    uses: hyperme-sh/spanopticon/.github/workflows/component-release.yml@32c064be9fe47e230e0d48d353ada8b38a7c1644
+    with:
+      release-line: '0.1'
+      baseline-ref: ${{ vars.SPANOPTICON_RELEASE_BASELINE_SHA }}
+      requested-version: ${{ github.event.release.tag_name }}
+  runtime:
+    needs: release-admission
+    if: ${{ !cancelled() && (needs.release-admission.result == 'success' || github.event_name == 'push') && github.repository == 'hyperme-sh/turn' }}
+    # Repository identity is checked above; fork callers cannot publish.
+    runs-on: [self-hosted, linux, x64, debrunner]
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
+        with:
+          version: '0.11.26'
+          python-version: '3.13'
+      - name: Qualify without registry credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          output=$(mktemp -d "$RUNNER_TEMP/runtime-publication.XXXXXX")
+          echo "PREPARED_OUTPUT=$output" >> "$GITHUB_ENV"
+          export RELEASE_ARTIFACT_DIR="$output/dist"
+          export PREPARATION_EVIDENCE_DIR="$output/evidence"
+          export PREPARED_SNAPSHOT_DIR="$output/snapshot"
+          export QUALIFIED_IMAGE_OUTPUT="$output/image.json"
+          bash scripts/check-history.sh
+          bash scripts/check-package.sh --fixtures
+          bash scripts/check-distribution.sh
+      - name: Publish the qualified image
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ github.event.release.tag_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          export DOCKER_CONFIG="$PREPARED_OUTPUT/docker-auth"
+          mkdir -m 700 "$DOCKER_CONFIG"
+          trap 'rm -rf -- "$DOCKER_CONFIG"' EXIT
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          unset GHCR_TOKEN
+          image_id=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["image_id"])' "$PREPARED_OUTPUT/image.json")
+          args=(--channel test)
+          if [[ "$GITHUB_EVENT_NAME" == release ]]; then
+            args=(--channel release --version "$RELEASE_VERSION")
+          fi
+          python3 scripts/publish_container.py --revision "$GITHUB_SHA" --image-id "$image_id" "${args[@]}" --publish
+      - name: Remove owned image and temporary files
+        if: always()
+        shell: bash
+        run: |
+          if [[ -n "${PREPARED_OUTPUT:-}" ]]; then
+            if [[ -f "$PREPARED_OUTPUT/image.json" ]]; then
+              image=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["image"])' "$PREPARED_OUTPUT/image.json")
+              docker image rm "$image" || true
+            fi
+            rm -rf -- "$PREPARED_OUTPUT"
+          fi

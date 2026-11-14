@@ -67,3 +67,10 @@ and scans historical bytes in CI. Historical hosted implementation remains
 uncleared for public source distribution; no refs are changed. Any previously
 published images remain outside this current-image review. No claim is made about deployed services, live relay
 reachability, or the state of those historical distributions.
+
+## GHCR publication tooling
+
+[Publication preparation](ghcr-publication.md) provides an inactive workflow
+and a tested qualified-image publisher. Activation, package access/visibility
+and historical-content treatment remain separate. No active workflow gains write
+permissions or publishes images from this preparation.
