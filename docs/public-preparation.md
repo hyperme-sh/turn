@@ -70,7 +70,7 @@ reachability, or the state of those historical distributions.
 
 ## GHCR publication tooling
 
-[Publication preparation](ghcr-publication.md) provides an inactive workflow
-and a tested qualified-image publisher. Activation, package access/visibility
-and historical-content treatment remain separate. No active workflow gains write
-permissions or publishes images from this preparation.
+[Publication preparation](ghcr-publication.md) activates merged-main TEST publication
+with a qualified-image publisher. Stable publication, package visibility and
+historical-content treatment remain separate. Only the main TEST publisher
+requests package write permission; PR preparation remains read-only.

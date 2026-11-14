@@ -50,13 +50,23 @@ def test_publish_checks_identity_and_cleans_local_tag(change):
 
 
 
-def test_preparation_does_not_activate_a_writer():
+def test_only_main_test_workflow_can_publish():
     root = Path(__file__).resolve().parents[1]
     for path in (root / '.github/workflows').glob('*.yml'):
-        assert 'packages: write' not in path.read_text()
-        assert 'scripts/publish_container.py' not in path.read_text()
+        if path.name != 'ghcr-test.yml':
+            assert 'packages: write' not in path.read_text()
+            assert 'scripts/publish_container.py' not in path.read_text()
     template = (root / '.github/workflows/templates/ghcr.yml.template').read_text()
     assert 'runs-on: [self-hosted, linux, x64, debrunner]' in template
     assert "release-line: '0.1'" in template
     assert template.index('bash scripts/check-distribution.sh') < template.index('docker login')
     assert 'upload-artifact' not in template
+
+    workflow = (root / '.github/workflows/ghcr-test.yml').read_text()
+    assert workflow.split('\non:\n', 1)[1].split('\npermissions:', 1)[0] == '  push:\n    branches: [main]'
+    assert "github.ref == 'refs/heads/main'" in workflow
+    assert '--channel test --publish' in workflow
+    assert '--channel release' not in workflow
+    assert 'runs-on: [self-hosted, linux, x64, debrunner]' in workflow
+    assert workflow.index('bash scripts/check-distribution.sh') < workflow.index('docker login')
+    assert 'upload-artifact' not in workflow
