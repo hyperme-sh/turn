@@ -26,6 +26,21 @@ PRIVATE_PARTS = {'.git', '.aws', '.azure', '.ssh', 'private-rules', 'review-data
 PRIVATE_VALUE = re.compile(r'(?:acrfyber[a-z0-9]*\.azurecr\.io|[a-z0-9-]+\.privatelink\.[a-z0-9.-]+|[a-z0-9-]+\.ts\.net)', re.I)
 
 
+OWNERS = ('api/', 'controlplane_api/', 'controlplane_db/', 'controlplane_events/',
+          'controlplane_identity/', 'controlplane_tenancy/', 'operator_ban_store/', 'turn_service/')
+FORBIDDEN = re.compile(r'(^|/)(stripe|controlplane_billing|payment_service)([/.\-]|$)|^api/[^\n]*(billing|payment|stripe)', re.I)
+
+
+def check_member(name, data):
+    if FORBIDDEN.search(name):
+        raise ValueError('Hosted implementation in ' + name)
+    if name.startswith(OWNERS) and name.endswith(('.py', '.json', '.toml')):
+        if re.search(rb'\bstripe\b', data, re.I):
+            raise ValueError('Provider implementation in ' + name)
+    if name.endswith('.dist-info/METADATA') and re.search(rb'^Requires-Dist: (stripe|controlplane-billing|payment-service)\b', data, re.M | re.I):
+        raise ValueError('Hosted dependency in ' + name)
+
+
 def git_inventory(root):
     rows=[]
     for package in tomllib.loads((root/'uv.lock').read_text())['package']:
