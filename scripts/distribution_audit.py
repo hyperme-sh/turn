@@ -126,7 +126,7 @@ def normalize_scan_names(root):
         if path.is_file() and not path.is_symlink():
             with path.open('rb') as stream:magic=stream.read(2)
             if magic!=b'\x1f\x8b':
-                target=path.with_name(path.name+'.scan-text')
+                target=path.with_name(path.name.removesuffix('.gz')+'.scan-text')
                 if target.exists():raise ValueError('Scan path collision')
                 path.rename(target)
 

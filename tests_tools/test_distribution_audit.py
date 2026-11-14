@@ -61,7 +61,7 @@ def test_layer_traversal_is_rejected(tmp_path):
 def test_plain_dpkg_record_keeps_its_bytes_for_secret_scanning(tmp_path):
     path=tmp_path/'builtins.7.gz';path.write_bytes(b'plain alternatives metadata')
     audit.normalize_scan_names(tmp_path)
-    assert (tmp_path/'builtins.7.gz.scan-text').read_bytes()==b'plain alternatives metadata'
+    assert (tmp_path/'builtins.7.scan-text').read_bytes()==b'plain alternatives metadata'
     compressed=tmp_path/'real.gz';compressed.write_bytes(b'\x1f\x8brest')
     audit.normalize_scan_names(tmp_path)
     assert compressed.is_file()
