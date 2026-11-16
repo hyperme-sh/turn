@@ -49,3 +49,9 @@ explicit hosted-code findings that prevent public-source clearance. Successful c
 publication is tracked separately in [Infra #993](https://github.com/FyberLabs/infra/issues/993).
 TEST services use a moving channel and compatible independent patches; exact
 source hashes identify what the checks built, not a deployment pin.
+
+## Runtime distribution
+
+Runtime builds do not download or bundle third-party source archives. Owner
+LICENSE/NOTICE and dependency legal texts remain in the image. Source-bundle
+records describe earlier builds only; no separate source container is introduced.
