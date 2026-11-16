@@ -41,11 +41,10 @@ PYSCAN
   return "$status"
 }
 scan "$scratch/source"
-"$python" scripts/prepare_sources.py fetch "$scratch/source/licenses/sources.json" --output "$scratch/source/sources"
-cp -R "$scratch/source/.github/workflows/source-provenance" "$scratch/source/sources/provenance"
 # Build only the archived revision. Neither checkout credentials nor local files enter the context.
 docker build --build-arg SOURCE_SHA="$(git rev-parse HEAD)" --tag "$image" "$scratch/source"
 docker save --output "$scratch/image.tar" "$image"
+python3 scripts/assert-no-source-bundles.py "$scratch/image.tar"
 "$python" scripts/distribution_audit.py image "$scratch/image.tar" --output "$scratch/layers"
 scan "$scratch/layers"
 # Static metadata only: no server, database, credentials or external requests.
@@ -53,9 +52,6 @@ docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-
   --mount "type=bind,src=$PWD/scripts/distribution_audit.py,dst=/audit.py,readonly" \
   --mount "type=bind,src=$scratch/source/src,dst=/audit-source,readonly" \
   --entrypoint /app/.venv/bin/python "$image" /audit.py installed /audit-source
-docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
-  --mount "type=bind,src=$PWD/scripts/prepare_sources.py,dst=/sources-audit.py,readonly" \
-  --entrypoint /app/.venv/bin/python "$image" -I /sources-audit.py verify /usr/share/doc/turn-service/sources
 bash scripts/check-library-replacement.sh "$image"
 printf 'Source and container checks passed for %s. Publication remains separately authorized.\n' "$(git rev-parse HEAD)"
 
