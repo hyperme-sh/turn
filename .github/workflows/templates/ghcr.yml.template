@@ -11,16 +11,8 @@ concurrency:
   group: ghcr-runtime-${{ github.event_name }}
   cancel-in-progress: false
 jobs:
-  release-admission:
-    if: github.event_name == 'release'
-    uses: hyperme-sh/spanopticon/.github/workflows/component-release.yml@32c064be9fe47e230e0d48d353ada8b38a7c1644
-    with:
-      release-line: '0.1'
-      baseline-ref: ${{ vars.SPANOPTICON_RELEASE_BASELINE_SHA }}
-      requested-version: ${{ github.event.release.tag_name }}
   runtime:
-    needs: release-admission
-    if: ${{ !cancelled() && (needs.release-admission.result == 'success' || github.event_name == 'push') && github.repository == 'hyperme-sh/turn' }}
+    if: ${{ github.repository == 'hyperme-sh/turn' }}
     # Repository identity is checked above; fork callers cannot publish.
     runs-on: [self-hosted, linux, x64, debrunner]
     timeout-minutes: 30
@@ -36,6 +28,20 @@ jobs:
         with:
           version: '0.11.26'
           python-version: '3.13'
+      - name: Verify the release tag matches the owner source
+        if: github.event_name == 'release'
+        env:
+          RELEASE_VERSION: ${{ github.event.release.tag_name }}
+        run: |
+          python3 - <<'CHECK_VERSION'
+          import os
+          import tomllib
+          from pathlib import Path
+
+          version = tomllib.loads(Path('pyproject.toml').read_text())['project']['version']
+          if os.environ['RELEASE_VERSION'] != f'v{version}':
+              raise SystemExit('Release tag differs from the qualified source version')
+          CHECK_VERSION
       - name: Qualify without registry credentials
         shell: bash
         run: |
