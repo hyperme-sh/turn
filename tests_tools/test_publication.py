@@ -59,7 +59,8 @@ def test_only_main_test_workflow_can_publish():
     template = (root / '.github/workflows/templates/ghcr.yml.template').read_text()
     assert 'runs-on: [self-hosted, linux, x64, debrunner]' in template
     assert "Spanopticon" not in template
-    assert template.index('Release tag differs from the qualified source version') < template.index('docker login')
+    assert template.split('\non:\n', 1)[1].split('\npermissions:', 1)[0] == '  push:\n    branches: [main]'
+    assert '--channel release' not in template
     assert template.index('bash scripts/check-distribution.sh') < template.index('docker login')
     assert 'upload-artifact' not in template
 

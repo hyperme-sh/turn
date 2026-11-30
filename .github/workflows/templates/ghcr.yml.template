@@ -3,8 +3,6 @@ name: GHCR runtime publication
 on:
   push:
     branches: [main]
-  release:
-    types: [published]
 permissions:
   contents: read
 concurrency:
@@ -28,20 +26,6 @@ jobs:
         with:
           version: '0.11.26'
           python-version: '3.13'
-      - name: Verify the release tag matches the owner source
-        if: github.event_name == 'release'
-        env:
-          RELEASE_VERSION: ${{ github.event.release.tag_name }}
-        run: |
-          python3 - <<'CHECK_VERSION'
-          import os
-          import tomllib
-          from pathlib import Path
-
-          version = tomllib.loads(Path('pyproject.toml').read_text())['project']['version']
-          if os.environ['RELEASE_VERSION'] != f'v{version}':
-              raise SystemExit('Release tag differs from the qualified source version')
-          CHECK_VERSION
       - name: Qualify without registry credentials
         shell: bash
         run: |
@@ -58,7 +42,6 @@ jobs:
       - name: Publish the qualified image
         env:
           GHCR_TOKEN: ${{ github.token }}
-          RELEASE_VERSION: ${{ github.event.release.tag_name }}
         shell: bash
         run: |
           set -euo pipefail
@@ -68,11 +51,7 @@ jobs:
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           unset GHCR_TOKEN
           image_id=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["image_id"])' "$PREPARED_OUTPUT/image.json")
-          args=(--channel test)
-          if [[ "$GITHUB_EVENT_NAME" == release ]]; then
-            args=(--channel release --version "$RELEASE_VERSION")
-          fi
-          python3 scripts/publish_container.py --revision "$GITHUB_SHA" --image-id "$image_id" "${args[@]}" --publish
+          python3 scripts/publish_container.py --revision "$GITHUB_SHA" --image-id "$image_id" --channel test --publish
       - name: Remove owned image and temporary files
         if: always()
         shell: bash
