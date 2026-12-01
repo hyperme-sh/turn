@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM ghcr.io/astral-sh/uv:python3.13-bookworm-slim@sha256:531f855bda2c73cd6ef67d56b733b357cea384185b3022bd09f05e002cd144ca AS builder
+FROM ghcr.io/astral-sh/uv:python3.13-bookworm-slim AS builder
 WORKDIR /app
 ENV UV_HTTP_TIMEOUT=120
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
@@ -14,7 +14,7 @@ COPY scripts/prepare_notices.py /build/prepare_notices.py
 COPY .github/workflows/third-party-notices /build/notices
 RUN --network=none .venv/bin/python /build/prepare_notices.py /build/output /build/notices
 
-FROM python:3.13-slim-bookworm@sha256:281d39ff02e3b389401586134ff9e6572954687822a58055ec07a60ded4e0b7f
+FROM python:3.13-slim-bookworm
 WORKDIR /app
 COPY --from=builder /app/.venv /app/.venv
 COPY --from=builder /build/output /usr/share/doc/turn-service/third-party
