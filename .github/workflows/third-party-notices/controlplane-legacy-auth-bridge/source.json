@@ -2,7 +2,7 @@
   "distribution": "controlplane-legacy-auth-bridge",
   "version": "0.1.0",
   "repository": "https://github.com/hyperme-sh/controlplane-identity",
-  "commit": "8b137e958c0084abe56c1c71c145b6e6bc22783c",
+  "commit": "0f6b629202a7d44947276aa12560ff0be354f813",
   "files": {
     "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
   }

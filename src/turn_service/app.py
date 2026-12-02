@@ -11,7 +11,6 @@ from controlplane_api.logging import configure_logging
 from controlplane_api.utils import get_logger
 from controlplane_api.config import settings
 from api.infrastructure.messaging.tenant_event_publisher import (
-    install_tenant_event_publisher,
     set_tenant_event_publisher,
     shutdown_tenant_event_publisher,
 )
@@ -66,13 +65,12 @@ def create_app(
                     )
 
             set_tenant_event_publisher(_ListSink())
-        elif settings.database_url and not settings.azure_service_bus_connection_string:
-            # Packaging must not migrate TURN's existing transport or database schema.
+        elif settings.database_url:
             publisher = PostgresEventPublisher(settings.database_url, svc_name)
             await publisher.start()
             set_tenant_event_publisher(publisher)
         else:
-            await install_tenant_event_publisher(service_name=svc_name)
+            raise RuntimeError("TURN event publication requires a PostgreSQL database URL")
 
         yield
 

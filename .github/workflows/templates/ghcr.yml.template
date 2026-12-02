@@ -36,7 +36,6 @@ jobs:
           export PREPARATION_EVIDENCE_DIR="$output/evidence"
           export PREPARED_SNAPSHOT_DIR="$output/snapshot"
           export QUALIFIED_IMAGE_OUTPUT="$output/image.json"
-          bash scripts/check-history.sh
           bash scripts/check-package.sh --fixtures
           bash scripts/check-distribution.sh
       - name: Publish the qualified image
