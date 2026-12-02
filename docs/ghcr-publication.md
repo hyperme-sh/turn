@@ -5,7 +5,7 @@
 publication trigger. Repository and package visibility are unchanged.
 The broader release template remains inactive; stable publication is not enabled.
 
-The TEST workflow qualifies source, internal package builds, reachable history and
+The TEST workflow qualifies source, internal package builds and
 the final container on debrunner before registry login. The container check can
 retain its image through an explicit output-file option only after every check
 passes. Ordinary preparation still removes its image on success or failure.
