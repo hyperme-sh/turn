@@ -45,7 +45,12 @@ scan "$scratch/source"
 docker build --build-arg SOURCE_SHA="$(git rev-parse HEAD)" --tag "$image" "$scratch/source"
 docker save --output "$scratch/image.tar" "$image"
 python3 scripts/assert-no-source-bundles.py "$scratch/image.tar"
-"$python" scripts/distribution_audit.py image "$scratch/image.tar" --output "$scratch/layers"
+docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+  --user "$(id -u):$(id -g)" \
+  --mount "type=bind,src=$PWD/scripts/distribution_audit.py,dst=/audit.py,readonly" \
+  --mount "type=bind,src=$scratch/image.tar,dst=/image.tar,readonly" \
+  --mount "type=bind,src=$scratch/layers,dst=/layers" \
+  --entrypoint /app/.venv/bin/python "$image" -I /audit.py image /image.tar --output /layers
 scan "$scratch/layers"
 # Static metadata only: no server, database, credentials or external requests.
 docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
