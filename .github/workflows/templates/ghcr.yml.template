@@ -12,7 +12,7 @@ jobs:
   runtime:
     if: ${{ github.repository == 'hyperme-sh/turn' }}
     # Repository identity is checked above; fork callers cannot publish.
-    runs-on: [self-hosted, linux, x64, debrunner]
+    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted", "linux", "x64", "debrunner"]') || 'ubuntu-24.04' }}
     timeout-minutes: 30
     permissions:
       contents: read
