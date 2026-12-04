@@ -57,7 +57,8 @@ def test_only_main_test_workflow_can_publish():
             assert 'packages: write' not in path.read_text()
             assert 'scripts/publish_container.py' not in path.read_text()
     template = (root / '.github/workflows/templates/ghcr.yml.template').read_text()
-    assert 'runs-on: [self-hosted, linux, x64, debrunner]' in template
+    assert 'github.event.repository.private && fromJSON(' in template
+    assert "|| 'ubuntu-24.04'" in template
     assert "Spanopticon" not in template
     assert template.split('\non:\n', 1)[1].split('\npermissions:', 1)[0] == '  push:\n    branches: [main]'
     assert '--channel release' not in template
@@ -69,6 +70,7 @@ def test_only_main_test_workflow_can_publish():
     assert "github.ref == 'refs/heads/main'" in workflow
     assert '--channel test --publish' in workflow
     assert '--channel release' not in workflow
-    assert 'runs-on: [self-hosted, linux, x64, debrunner]' in workflow
+    assert 'github.event.repository.private && fromJSON(' in workflow
+    assert "|| 'ubuntu-24.04'" in workflow
     assert workflow.index('bash scripts/check-distribution.sh') < workflow.index('docker login')
     assert 'upload-artifact' not in workflow
