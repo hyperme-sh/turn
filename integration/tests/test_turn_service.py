@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-import base64
-import hashlib
-import hmac
+from functools import partial
 from datetime import UTC, datetime
 
 import pytest
@@ -10,6 +8,7 @@ import pytest
 from turn_service.auth import ALLOCATE_AUTH_REQUIRED, ALLOCATE_PURPOSE_REQUIRED
 from turn_service.credentials import mint_turn_rest_credential
 from turn_service.events import ALLOCATE_V1
+from turn_service.interfaces.api import routes
 from turn_service.settings import (
     PUBLIC_STUN_URL,
     TTL_MAX_SEC_DEFAULT,
@@ -25,11 +24,11 @@ from turn_service.settings import (
 # member's tests/ (CI: core/acl-service) and collection fails.
 _SECRET = "test-turn-auth-secret"
 _HOST = "turn.test.example"
+_CREDENTIAL_TIME = datetime(2026, 9, 9, 2, 0, tzinfo=UTC)
+# Known coturn REST credential for the fixture secret and expiry username.
+_CREDENTIAL_USERNAME = "1788919500:s3rch-peer"
+_CREDENTIAL_VALUE = "RuFzpBypett54X2U39efkLIseeM="
 
-
-def _hmac(secret: str, username: str) -> str:
-    digest = hmac.new(secret.encode("utf-8"), username.encode("utf-8"), hashlib.sha1).digest()
-    return base64.b64encode(digest).decode("ascii")
 
 
 def test_clamp_ttl_bounds():
@@ -87,7 +86,7 @@ def test_explicit_relay_host_used(monkeypatch):
 
 
 def test_credential_shape_expiry_id():
-    now = datetime(2026, 9, 9, 2, 0, 0, tzinfo=UTC)
+    now = _CREDENTIAL_TIME
     minted = mint_turn_rest_credential(
         secret=_SECRET,
         ttl_sec=300,
@@ -101,7 +100,8 @@ def test_credential_shape_expiry_id():
     assert client_id == "s3rch-peer"
     assert minted.username_expiry() == int(now.timestamp()) + 300
     assert int(minted.expires_at.timestamp()) == minted.username_expiry()
-    assert minted.credential == _hmac(_SECRET, minted.username)
+    assert minted.username == _CREDENTIAL_USERNAME
+    assert minted.credential == _CREDENTIAL_VALUE
 
 
 @pytest.mark.asyncio
@@ -112,7 +112,8 @@ async def test_health(http_client):
 
 
 @pytest.mark.asyncio
-async def test_allocate_happy_path(http_client, tenant_headers, tenant_a, event_sink):
+async def test_allocate_happy_path(http_client, tenant_headers, tenant_a, event_sink, monkeypatch):
+    monkeypatch.setattr(routes, "mint_turn_rest_credential", partial(mint_turn_rest_credential, now=_CREDENTIAL_TIME))
     r = await http_client.post(
         "/api/v1/turn/allocate",
         headers=tenant_headers,
@@ -129,7 +130,8 @@ async def test_allocate_happy_path(http_client, tenant_headers, tenant_a, event_
     expiry, _, client_id = turn["username"].partition(":")
     assert expiry.isdigit()
     assert client_id == "s3rch-peer"
-    assert turn["credential"] == _hmac(_SECRET, turn["username"])
+    assert turn["username"] == _CREDENTIAL_USERNAME
+    assert turn["credential"] == _CREDENTIAL_VALUE
     expires_unix = int(datetime.fromisoformat(body["expiresAt"]).timestamp())
     assert expires_unix == int(expiry)
     stun = body["iceServers"][1]

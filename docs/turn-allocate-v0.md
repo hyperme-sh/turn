@@ -63,7 +63,8 @@ checks the request. A gateway session must explicitly have `purpose=service`.
 
 - `urls` are on a **public** relay hostname (`TURN_RELAY_HOST`). Never Tailscale / PE-only / RFC1918.
 - Username is coturn REST: `expiry:id` where `expiry` is unix seconds.
-- Credential is `base64(HMAC-SHA1(TURN_AUTH_SECRET, username))`.
+- Credential is `base64(HMAC-SHA1(TURN_AUTH_SECRET, username))` to match coturn's
+  `use-auth-secret` mode. Keep the MAC algorithm aligned with the relay's verifier.
 - `expiresAt` is that same unix expiry as UTC.
 - Public STUN is included by default (`TURN_INCLUDE_STUN=1`). Clients may also keep Google STUN themselves. STUN ≠ TURN.
 

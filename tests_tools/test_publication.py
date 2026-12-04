@@ -40,6 +40,7 @@ def test_publish_checks_identity_and_cleans_local_tag(change):
             return SimpleNamespace(stdout=json.dumps([{'Id': IMAGE if change != 'id' and not (change == 'remote' and args[-1] != IMAGE) else 'wrong',
                 'Config': {'Labels': {'org.opencontainers.image.revision': REVISION if change != 'revision' else 'wrong'}}}]))
         if args[1] == 'push' and change == 'push': raise RuntimeError('push refused')
+        return SimpleNamespace(stdout='')
     plan = publication.publication_plan(REVISION, IMAGE, 'test')
     if change:
         with pytest.raises((ValueError, RuntimeError)): publication.publish(plan, run)
