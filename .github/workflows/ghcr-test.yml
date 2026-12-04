@@ -101,3 +101,16 @@ jobs:
     uses: ./.github/workflows/release.yml
     with:
       digest: ${{ needs.runtime.outputs.digest }}
+
+  qualified:
+    needs: [runtime, test-release]
+    name: Qualified OCI ${{ needs.runtime.outputs.digest }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 1
+    permissions: {}
+    env:
+      DIGEST: ${{ needs.runtime.outputs.digest }}
+    steps:
+      - name: Confirm the digest recorded by TEST publication
+        shell: bash
+        run: '[[ "$DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]'
