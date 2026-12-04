@@ -1,4 +1,5 @@
 """Pure TURN cases from the imported suite; HTTP integration remains separate."""
+from base64 import b64encode
 from datetime import UTC, datetime
 import pytest
 from turn_service.credentials import mint_turn_rest_credential
@@ -6,7 +7,7 @@ from turn_service.settings import (TTL_MIN_SEC, TTL_MAX_SEC_DEFAULT, TurnConfigE
 _SECRET = "test-turn-auth-secret"
 # Known coturn REST credential for the fixture secret and expiry username.
 _CREDENTIAL_USERNAME = "1788919500:s3rch-peer"
-_CREDENTIAL_VALUE = "RuFzpBypett54X2U39efkLIseeM="
+_EXPECTED_MAC = bytes.fromhex("46e173a41ca97adb79e17d94dfd79f90b22c79e3")
 
 @pytest.fixture(autouse=True)
 def turn_environment(monkeypatch):
@@ -79,4 +80,4 @@ def test_credential_shape_expiry_id():
     assert minted.username_expiry() == int(now.timestamp()) + 300
     assert int(minted.expires_at.timestamp()) == minted.username_expiry()
     assert minted.username == _CREDENTIAL_USERNAME
-    assert minted.credential == _CREDENTIAL_VALUE
+    assert minted.credential == b64encode(_EXPECTED_MAC).decode("ascii")

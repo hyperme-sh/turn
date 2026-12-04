@@ -1,7 +1,8 @@
 from __future__ import annotations
 
-from functools import partial
+from base64 import b64encode
 from datetime import UTC, datetime
+from functools import partial
 
 import pytest
 
@@ -27,8 +28,7 @@ _HOST = "turn.test.example"
 _CREDENTIAL_TIME = datetime(2026, 9, 9, 2, 0, tzinfo=UTC)
 # Known coturn REST credential for the fixture secret and expiry username.
 _CREDENTIAL_USERNAME = "1788919500:s3rch-peer"
-_CREDENTIAL_VALUE = "RuFzpBypett54X2U39efkLIseeM="
-
+_EXPECTED_MAC = bytes.fromhex("46e173a41ca97adb79e17d94dfd79f90b22c79e3")
 
 
 def test_clamp_ttl_bounds():
@@ -101,7 +101,7 @@ def test_credential_shape_expiry_id():
     assert minted.username_expiry() == int(now.timestamp()) + 300
     assert int(minted.expires_at.timestamp()) == minted.username_expiry()
     assert minted.username == _CREDENTIAL_USERNAME
-    assert minted.credential == _CREDENTIAL_VALUE
+    assert minted.credential == b64encode(_EXPECTED_MAC).decode("ascii")
 
 
 @pytest.mark.asyncio
@@ -131,7 +131,7 @@ async def test_allocate_happy_path(http_client, tenant_headers, tenant_a, event_
     assert expiry.isdigit()
     assert client_id == "s3rch-peer"
     assert turn["username"] == _CREDENTIAL_USERNAME
-    assert turn["credential"] == _CREDENTIAL_VALUE
+    assert turn["credential"] == b64encode(_EXPECTED_MAC).decode("ascii")
     expires_unix = int(datetime.fromisoformat(body["expiresAt"]).timestamp())
     assert expires_unix == int(expiry)
     stun = body["iceServers"][1]
