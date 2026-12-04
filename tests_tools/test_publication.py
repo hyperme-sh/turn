@@ -1,6 +1,7 @@
 import importlib.util
 import json
 from pathlib import Path
+import re
 from types import SimpleNamespace
 
 import pytest
@@ -8,6 +9,7 @@ import pytest
 spec = importlib.util.spec_from_file_location('publication', Path(__file__).resolve().parents[1] / 'scripts/publish_container.py')
 publication = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(publication)
+WORKFLOWS = Path(__file__).resolve().parents[1] / '.github/workflows'
 REVISION = 'a' * 40
 IMAGE = 'sha256:' + 'b' * 64
 
@@ -50,13 +52,18 @@ def test_publish_checks_identity_and_cleans_local_tag(change):
 
 
 
-def test_only_main_test_workflow_can_publish():
-    root = Path(__file__).resolve().parents[1]
-    for path in (root / '.github/workflows').glob('*.yml'):
-        if path.name != 'ghcr-test.yml':
-            assert 'packages: write' not in path.read_text()
-            assert 'scripts/publish_container.py' not in path.read_text()
-    template = (root / '.github/workflows/templates/ghcr.yml.template').read_text()
+def test_only_designated_workflows_can_publish():
+    package_writers = {
+        'ghcr-test.yml',
+        'publish-azure-runtime.yml',
+        'publish-azure-runtime-image.yml',
+    }
+    for path in WORKFLOWS.glob('*.yml'):
+        workflow = path.read_text()
+        assert ('packages: write' in workflow) == (path.name in package_writers)
+        assert ('scripts/publish_container.py' in workflow) == (path.name == 'ghcr-test.yml')
+
+    template = (WORKFLOWS / 'templates/ghcr.yml.template').read_text()
     assert 'github.event.repository.private && fromJSON(' in template
     assert "|| 'ubuntu-24.04'" in template
     assert "Spanopticon" not in template
@@ -65,7 +72,7 @@ def test_only_main_test_workflow_can_publish():
     assert template.index('bash scripts/check-distribution.sh') < template.index('docker login')
     assert 'upload-artifact' not in template
 
-    workflow = (root / '.github/workflows/ghcr-test.yml').read_text()
+    workflow = (WORKFLOWS / 'ghcr-test.yml').read_text()
     assert workflow.split('\non:\n', 1)[1].split('\npermissions:', 1)[0] == '  push:\n    branches: [main]'
     assert "github.ref == 'refs/heads/main'" in workflow
     assert '--channel test --publish' in workflow
@@ -74,3 +81,48 @@ def test_only_main_test_workflow_can_publish():
     assert "|| 'ubuntu-24.04'" in workflow
     assert workflow.index('bash scripts/check-distribution.sh') < workflow.index('docker login')
     assert 'upload-artifact' not in workflow
+
+
+def test_production_publishers_are_owner_local_and_main_only():
+    caller = (WORKFLOWS / 'publish-azure-runtime.yml').read_text()
+    publisher = (WORKFLOWS / 'publish-azure-runtime-image.yml').read_text()
+
+    assert '  workflow_dispatch:' in caller
+    assert '  workflow_call:' in publisher
+    assert '    environment: acr-runtime-release' in publisher
+    assert "github.event_name == 'workflow_dispatch'" in publisher
+    assert '.github/workflows/publish-azure-runtime.yml@refs/heads/main' in publisher
+    for workflow in (caller, publisher):
+        assert "github.ref == 'refs/heads/main'" in workflow
+    assert re.findall(r'uses: ([^\n]*\.github/workflows/[^\n]+)', caller + publisher) == [
+        './.github/workflows/publish-azure-runtime-image.yml'
+    ]
+    signing_and_verification, publish = caller.split('\n  publish:\n')
+    assert 'packages: write' not in signing_and_verification
+    assert 'needs: [sign, verify]' in publish
+
+
+def test_production_release_uses_retained_main_qualification():
+    caller = (WORKFLOWS / 'publish-azure-runtime.yml').read_text()
+    qualification = (WORKFLOWS / 'ghcr-test.yml').read_text()
+
+    assert '.head_sha == $sha and .head_branch == "main" and .event == "push"' in caller
+    assert '.path == ".github/workflows/ghcr-test.yml" and .conclusion == "success"' in caller
+    assert 'actions/runs/$TEST_RUN/jobs?filter=all' in caller
+    assert 'unique | select(length == 1)' in caller
+    assert 'attest-build-provenance@' in caller
+    assert '    needs: [runtime, test-release]' in qualification
+    assert '    name: Qualified OCI ${{ needs.runtime.outputs.digest }}' in qualification
+
+
+def test_production_release_selects_tags_and_verifies_digests():
+    publisher = (WORKFLOWS / 'publish-azure-runtime-image.yml').read_text()
+
+    assert 'repository="ghcr.io/hyperme-sh/turn/runtime"' in publisher
+    assert 'source="$repository:$VERSION_TAG"' in publisher
+    assert 'target="$server/turn:$VERSION_TAG"' in publisher
+    assert 'input="$repository:sha-$revision"' in publisher
+    assert '"${DIGEST#sha256:}" "$snapshot/manifest.json" | sha256sum --check' in publisher
+    assert '[[ "$(manifest_digest "$source")" == "$DIGEST" ]]' in publisher
+    assert '[[ "$(manifest_digest "$target")" == "$DIGEST" ]]' in publisher
+    assert '@$DIGEST' not in publisher
