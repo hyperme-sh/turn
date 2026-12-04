@@ -14,7 +14,7 @@ COPY scripts/prepare_notices.py /build/prepare_notices.py
 COPY .github/workflows/third-party-notices /build/notices
 RUN --network=none .venv/bin/python /build/prepare_notices.py /build/output /build/notices
 
-FROM python:3.13-slim-bookworm
+FROM python:3.15-slim-bookworm
 WORKDIR /app
 COPY --from=builder /app/.venv /app/.venv
 COPY --from=builder /build/output /usr/share/doc/turn-service/third-party
