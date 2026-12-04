@@ -9,6 +9,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   runtime:
+    outputs:
+      digest: ${{ steps.registry.outputs.digest }}
     if: github.repository == 'hyperme-sh/turn' && github.ref == 'refs/heads/main'
     # Repository identity is checked above; fork callers cannot publish.
     runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted", "linux", "x64", "debrunner"]') || 'ubuntu-24.04' }}
@@ -38,11 +40,17 @@ jobs:
           bash scripts/check-package.sh --fixtures
           bash scripts/check-distribution.sh
       - name: Publish the qualified image
+        id: registry
         env:
           GHCR_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
+          main_sha=$(GH_TOKEN="$GHCR_TOKEN" gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [[ "$main_sha" != "$GITHUB_SHA" ]]; then
+            echo "This build was superseded before updating the moving TEST channel."
+            exit 0
+          fi
           export DOCKER_CONFIG="$PREPARED_OUTPUT/docker-auth"
           mkdir -m 700 "$DOCKER_CONFIG"
           trap 'rm -rf -- "$DOCKER_CONFIG"' EXIT
@@ -50,6 +58,12 @@ jobs:
           unset GHCR_TOKEN
           image_id=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["image_id"])' "$PREPARED_OUTPUT/image.json")
           python3 scripts/publish_container.py --revision "$GITHUB_SHA" --image-id "$image_id" --channel test --publish
+          repo="ghcr.io/hyperme-sh/turn/runtime"
+          digest=$(docker buildx imagetools inspect "$repo:test" --format '{{printf "%s" .Manifest.Digest}}')
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          docker buildx imagetools create --prefer-index=false --tag "$repo:sha-$GITHUB_SHA" "$repo@$digest"
+          [[ "$(docker buildx imagetools inspect "$repo:sha-$GITHUB_SHA" --format '{{printf "%s" .Manifest.Digest}}')" == "$digest" ]]
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
       - name: Remove owned image and temporary files
         if: always()
         shell: bash
@@ -61,3 +75,66 @@ jobs:
             fi
             rm -rf -- "$PREPARED_OUTPUT"
           fi
+
+  test-release:
+    name: Record the qualified TEST image
+    needs: runtime
+    if: github.repository == 'hyperme-sh/turn' && github.event_name == 'push' && github.ref == 'refs/heads/main' && !github.event.repository.private && needs.runtime.outputs.digest != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    concurrency:
+      group: test-release-${{ github.sha }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      attestations: write
+      id-token: write
+    env:
+      IMAGE_DIGEST: ${{ needs.runtime.outputs.digest }}
+    steps:
+      - name: Prepare the TEST release manifest
+        id: manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$IMAGE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          if [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" != "$GITHUB_SHA" ]]; then
+            echo "This build was superseded before recording TEST."
+            exit 0
+          fi
+          tag="test-$GITHUB_SHA"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease > "$RUNNER_TEMP/existing-release.json" 2>/dev/null; then
+            jq -e '.isPrerelease and (.isDraft | not)' "$RUNNER_TEMP/existing-release.json" >/dev/null
+            [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq .object.sha)" == "$GITHUB_SHA" ]]
+            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern release-manifest.json --output - |
+              jq -e --arg source "$GITHUB_SHA" --arg digest "$IMAGE_DIGEST" \
+                '.channel == "test" and .revision == $source and .digest == $digest' >/dev/null
+            exit 0
+          fi
+          jq -n --arg repo "$GITHUB_REPOSITORY" --arg tag "$tag" --arg revision "$GITHUB_SHA" \
+            --arg image "ghcr.io/${GITHUB_REPOSITORY,,}/runtime" --arg digest "$IMAGE_DIGEST" --arg run "$GITHUB_RUN_ID" \
+            '{schema: 1, repository: $repo, channel: "test", tag: $tag, revision: $revision,
+              image: $image, digest: $digest, test_run_id: $run}' > "$RUNNER_TEMP/release-manifest.json"
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+      - name: Attest the TEST release manifest
+        if: steps.manifest.outputs.publish == 'true'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/release-manifest.json
+      - name: Publish the exact TEST prerelease
+        if: steps.manifest.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" != "$GITHUB_SHA" ]]; then
+            echo "This build was superseded before TEST release publication."
+            exit 0
+          fi
+          tag="test-$GITHUB_SHA"
+          gh release create "$tag" "$RUNNER_TEMP/release-manifest.json" --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --prerelease --latest=false --title "$tag" \
+            --notes "Qualified GHCR TEST image. See release-manifest.json for the exact build."
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq .object.sha)" == "$GITHUB_SHA" ]]
