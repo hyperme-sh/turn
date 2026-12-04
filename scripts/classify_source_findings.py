@@ -61,5 +61,9 @@ if __name__ == '__main__':
         json.loads(args.manifest.read_text()), json.loads(args.baseline.read_text()))
     print(json.dumps({'known_public_source_findings': accepted, 'unexpected_findings': len(unexpected)}))
     for finding in unexpected:
-        print(json.dumps({key: finding.get(key) for key in ('File', 'StartLine', 'RuleID')}))
+        print(json.dumps({
+            'File': finding.get('File'),
+            'StartLine': finding.get('StartLine'),
+            'RuleID': finding.get('RuleID'),
+        }))
     raise SystemExit(1 if unexpected else 0)

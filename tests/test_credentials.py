@@ -1,12 +1,13 @@
 """Pure TURN cases from the imported suite; HTTP integration remains separate."""
-import base64
-import hashlib
-import hmac
+from base64 import b64encode
 from datetime import UTC, datetime
 import pytest
 from turn_service.credentials import mint_turn_rest_credential
 from turn_service.settings import (TTL_MIN_SEC, TTL_MAX_SEC_DEFAULT, TurnConfigError, clamp_ttl_sec, load_turn_settings, require_public_relay_host)
 _SECRET = "test-turn-auth-secret"
+# Known coturn REST credential for the fixture secret and expiry username.
+_CREDENTIAL_USERNAME = "1788919500:s3rch-peer"
+_EXPECTED_MAC = bytes.fromhex("46e173a41ca97adb79e17d94dfd79f90b22c79e3")
 
 @pytest.fixture(autouse=True)
 def turn_environment(monkeypatch):
@@ -14,10 +15,6 @@ def turn_environment(monkeypatch):
     monkeypatch.setenv("TURN_RELAY_HOST", "turn.test.example")
     monkeypatch.setenv("TURN_INCLUDE_STUN", "1")
     monkeypatch.setenv("TURN_TTL_MAX_SEC", "3600")
-
-def _hmac(secret: str, username: str) -> str:
-    digest = hmac.new(secret.encode("utf-8"), username.encode("utf-8"), hashlib.sha1).digest()
-    return base64.b64encode(digest).decode("ascii")
 
 def test_clamp_ttl_bounds():
     assert clamp_ttl_sec(1) == TTL_MIN_SEC
@@ -82,4 +79,5 @@ def test_credential_shape_expiry_id():
     assert client_id == "s3rch-peer"
     assert minted.username_expiry() == int(now.timestamp()) + 300
     assert int(minted.expires_at.timestamp()) == minted.username_expiry()
-    assert minted.credential == _hmac(_SECRET, minted.username)
+    assert minted.username == _CREDENTIAL_USERNAME
+    assert minted.credential == b64encode(_EXPECTED_MAC).decode("ascii")
