@@ -3,7 +3,7 @@
 Releases for this service are container images, tagged with channel or version tags only. There is no Python package, wheel, or prepared-snapshot distribution.
 
 - TEST uses the `:test` channel tag.
-- Production uses a protected `vX.Y.Z` tag in Azure Container Registry. The production tag remains write-protected as described in [FyberLabs/infra#959](https://github.com/FyberLabs/infra/issues/959).
+- Production uses a `vX.Y.Z` tag in Azure Container Registry. The publisher verifies the tag against the qualified digest.
 
 Public container publication and the remaining Apache repositories are tracked in [FyberLabs/infra#993](https://github.com/FyberLabs/infra/issues/993).
 
