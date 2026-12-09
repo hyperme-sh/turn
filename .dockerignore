@@ -12,6 +12,9 @@
 !NOTICE
 !scripts/
 !scripts/prepare_notices.py
+!scripts/fetch-locked-native-sources.py
+!scripts/locked-wheel-packages.py
+!scripts/native-build-requirements.txt
 !.github/
 !.github/workflows/
 !.github/workflows/third-party-notices/
