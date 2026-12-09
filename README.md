@@ -5,7 +5,7 @@ It serves `POST /api/v1/turn/allocate` and `GET /api/v1/health/`; it does not ru
 coturn. See [the API contract](docs/turn-allocate-v0.md) for authentication,
 configuration, credential expiry and refusal behavior.
 
-The development version remains `0.1.0`. Product v0 is not a release version.
+The development version is `0.1.1`. Product v0 is not a release version.
 
 ## Development checks
 
