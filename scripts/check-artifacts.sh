@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 unset PYTHONPATH UV_NO_SYNC
 uv lock --project tooling --check
-uv sync --project tooling --frozen --python 3.13
+uv sync --project tooling --frozen --no-build --python 3.13
 python="$PWD/tooling/.venv/bin/python"
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
@@ -12,7 +12,7 @@ uv build --no-sources --no-build-isolation --python "$python" --out-dir "$scratc
 "$python" scripts/check-wheel.py "$scratch/dist"
 uv export --project tooling --frozen --no-emit-project --output-file "$scratch/requirements.txt" >/dev/null
 uv venv --python 3.13 "$scratch/venv"
-uv pip sync --python "$scratch/venv/bin/python" "$scratch/requirements.txt"
+uv pip sync --no-build --require-hashes --python "$scratch/venv/bin/python" "$scratch/requirements.txt"
 uv pip install --python "$scratch/venv/bin/python" --no-deps "$scratch"/dist/*.whl
 cp -R tests "$scratch/"
 (cd "$scratch" && "$scratch/venv/bin/python" -I -m pytest -c /dev/null tests)

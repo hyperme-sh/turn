@@ -86,7 +86,7 @@ def create_app(
             "for an authenticated tenant. The operator configures a public relay; "
             "this API does not deploy or operate coturn."
         ),
-        version="0.1.0",
+        version="0.1.1",
     )
 
     @app.exception_handler(UnauthorizedException)
