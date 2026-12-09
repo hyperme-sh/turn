@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "product": "turn",
+  "edge_routes": [
+    {
+      "prefix": "/api/v1/turn",
+      "service_id": "turn",
+      "url_attr": "turn_service_url"
+    }
+  ]
+}

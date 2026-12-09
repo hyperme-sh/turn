@@ -1,0 +1,116 @@
+name: GHCR TEST publication
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ghcr-runtime-test
+  cancel-in-progress: false
+jobs:
+  runtime:
+    outputs:
+      digest: ${{ steps.registry.outputs.digest }}
+    if: github.repository == 'hyperme-sh/turn' && github.ref == 'refs/heads/main'
+    # Repository identity is checked above; fork callers cannot publish.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d
+        with:
+          version: '0.11.26'
+          python-version: '3.13'
+      - name: Qualify without registry credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          output=$(mktemp -d "$RUNNER_TEMP/runtime-publication.XXXXXX")
+          echo "PREPARED_OUTPUT=$output" >> "$GITHUB_ENV"
+          export RELEASE_ARTIFACT_DIR="$output/dist"
+          export PREPARATION_EVIDENCE_DIR="$output/evidence"
+          export PREPARED_SNAPSHOT_DIR="$output/snapshot"
+          export QUALIFIED_IMAGE_OUTPUT="$output/image.json"
+          bash scripts/check-package.sh --fixtures
+          bash scripts/check-distribution.sh
+      - name: Publish the qualified image
+        id: registry
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          main_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [[ "$main_sha" != "$GITHUB_SHA" ]]; then
+            echo "This build was superseded before updating the moving TEST channel."
+            exit 0
+          fi
+          export DOCKER_CONFIG="$PREPARED_OUTPUT/docker-auth"
+          mkdir -m 700 "$DOCKER_CONFIG"
+          trap 'rm -rf -- "$DOCKER_CONFIG"' EXIT
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          repo="ghcr.io/hyperme-sh/turn/runtime"
+          record_error=$(mktemp "$DOCKER_CONFIG/test-release.XXXXXX")
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/test-$GITHUB_SHA"     --jq 'select(.prerelease and (.draft | not)) | .id' > "$DOCKER_CONFIG/test-release-id" 2>"$record_error"; then
+            test -s "$DOCKER_CONFIG/test-release-id"
+            [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/test-$GITHUB_SHA" --jq .object.sha)" == "$GITHUB_SHA" ]]
+            digest=$(gh release download "test-$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --pattern release-manifest.json --output - |
+              jq -er --arg repo "$GITHUB_REPOSITORY" --arg sha "$GITHUB_SHA" --arg image "$repo" '
+                select(.schema == 1 and .channel == "test" and .repository == $repo and .revision == $sha and .image == $image)
+                | .digest | select(test("^sha256:[0-9a-f]{64}$"))')
+            [[ "$(docker buildx imagetools inspect "$repo:sha-$GITHUB_SHA" --format '{{printf "%s" .Manifest.Digest}}')" == "$digest" ]]
+            echo "digest=$digest" >> "$GITHUB_OUTPUT"
+            exit 0
+          elif ! grep -Fq '(HTTP 404)' "$record_error"; then
+            echo "Could not check for an existing TEST release."
+            exit 1
+          fi
+          unset GH_TOKEN
+          image_id=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["image_id"])' "$PREPARED_OUTPUT/image.json")
+          python3 scripts/publish_container.py --revision "$GITHUB_SHA" --image-id "$image_id" --channel test --publish
+          digest=$(docker buildx imagetools inspect "$repo:test" --format '{{printf "%s" .Manifest.Digest}}')
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          docker buildx imagetools create --prefer-index=false --tag "$repo:sha-$GITHUB_SHA" "$repo@$digest"
+          [[ "$(docker buildx imagetools inspect "$repo:sha-$GITHUB_SHA" --format '{{printf "%s" .Manifest.Digest}}')" == "$digest" ]]
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      - name: Remove owned image and temporary files
+        if: always()
+        shell: bash
+        run: |
+          if [[ -n "${PREPARED_OUTPUT:-}" ]]; then
+            if [[ -f "$PREPARED_OUTPUT/image.json" ]]; then
+              image=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["image"])' "$PREPARED_OUTPUT/image.json")
+              docker image rm "$image" || true
+            fi
+            rm -rf -- "$PREPARED_OUTPUT"
+          fi
+
+  test-release:
+    needs: runtime
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !github.event.repository.private && needs.runtime.outputs.digest != ''
+    permissions:
+      contents: write
+      attestations: write
+      id-token: write
+    uses: ./.github/workflows/release.yml
+    with:
+      digest: ${{ needs.runtime.outputs.digest }}
+
+  qualified:
+    needs: [runtime, test-release]
+    name: Qualified OCI ${{ needs.runtime.outputs.digest }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 1
+    permissions: {}
+    env:
+      DIGEST: ${{ needs.runtime.outputs.digest }}
+    steps:
+      - name: Confirm the digest recorded by TEST publication
+        shell: bash
+        run: '[[ "$DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]'
