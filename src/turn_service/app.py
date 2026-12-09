@@ -72,11 +72,12 @@ def create_app(
         else:
             raise RuntimeError("TURN event publication requires a PostgreSQL database URL")
 
-        yield
-
-        await shutdown_tenant_event_publisher()
-        if engine is not None:
-            await engine.dispose()
+        try:
+            yield
+        finally:
+            await shutdown_tenant_event_publisher()
+            if engine is not None:
+                await engine.dispose()
 
     app = FastAPI(
         lifespan=lifespan,
