@@ -22,7 +22,7 @@ PUBLIC_GIT = {
     'operator-ban-store': 'hyperme-sh/user-service',
 }
 PRIVATE_PARTS = {'.git', '.aws', '.azure', '.ssh', 'private-rules', 'review-data', 'node_modules'}
-PRIVATE_VALUE = re.compile(r'(?:acrfyber[a-z0-9]*\.azurecr\.io|[a-z0-9-]+\.privatelink\.[a-z0-9.-]+|[a-z0-9-]+\.ts\.net)', re.I)
+PRIVATE_VALUE = re.compile(r'(?:acrfyber[a-z0-9]{0,56}\.azurecr\.io|[a-z0-9-]{1,63}\.(?:privatelink\.[a-z0-9.-]|ts\.net))', re.I)
 
 
 # Import roots used by the service and the reviewed public owner wheels.
@@ -117,7 +117,8 @@ def unpack_image(archive, destination):
                     # No links/devices are materialized; scan regular bytes in every layer.
                     if member.isfile() or member.isdir():members.append(member)
                 layer.extractall(target,members=members,filter='data')
-        (destination/"image-config.json").write_text(json.dumps(config,indent=2))
+        with (destination / "image-config.json").open("x") as metadata:
+            json.dump(config, metadata, indent=2)
         return {"layers":len(manifest[0]["Layers"]),"user":config["config"]["User"]}
 
 
