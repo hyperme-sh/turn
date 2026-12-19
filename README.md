@@ -45,8 +45,9 @@ there is no package/snapshot distribution or registry push.
 
 [Preparation status](docs/public-preparation.md) records the Apache-2.0 owner
 license, copied dependency notices and exact source/replacement materials.
-TEST services use a moving channel and compatible independent patches; exact
-source hashes identify what the checks built, not a deployment pin.
+Merged `main` publishes immutable `sha-<revision>` tags and a moving `:latest`
+channel when the commit is still the branch tip. Exact source hashes identify
+what the checks built, not a deployment pin.
 
 ## Runtime distribution
 
