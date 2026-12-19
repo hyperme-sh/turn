@@ -16,6 +16,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
+      attestations: read
       contents: read
       packages: write
     steps:
@@ -61,12 +62,17 @@ jobs:
             --jq 'select(.prerelease and (.draft | not)) | .id' > "$DOCKER_CONFIG/main-release-id" 2>"$record_error"; then
             test -s "$DOCKER_CONFIG/main-release-id"
             [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/test-$GITHUB_SHA" --jq .object.sha)" == "$GITHUB_SHA" ]]
-            digest=$(gh release download "test-$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --pattern release-manifest.json --output - |
-              jq -er --arg repo "$GITHUB_REPOSITORY" --arg sha "$GITHUB_SHA" --arg image "$repo" '
+            gh release download "test-$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" \
+              --pattern release-manifest.json --dir "$DOCKER_CONFIG"
+            manifest="$DOCKER_CONFIG/release-manifest.json"
+            digest=$(jq -er --arg repo "$GITHUB_REPOSITORY" --arg sha "$GITHUB_SHA" --arg image "$repo" '
                 select(.schema == 1
                        and (.channel == "test" or .channel == "main")
                        and .repository == $repo and .revision == $sha and .image == $image)
-                | .digest | select(test("^sha256:[0-9a-f]{64}$"))')
+                | .digest | select(test("^sha256:[0-9a-f]{64}$"))' "$manifest")
+            gh attestation verify "$manifest" --repo "$GITHUB_REPOSITORY" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" \
+              --source-ref "refs/heads/main" --source-digest "$GITHUB_SHA"
             image_id=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["image_id"])' "$PREPARED_OUTPUT/image.json")
             python3 -c 'import importlib.util, pathlib, sys
 spec = importlib.util.spec_from_file_location("publication", pathlib.Path("scripts/publish_container.py"))

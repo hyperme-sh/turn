@@ -261,6 +261,9 @@ def test_only_designated_workflows_can_publish():
 
     workflow = (WORKFLOWS / 'ghcr-test.yml').read_text()
     assert workflow.split('\non:\n', 1)[1].split('\npermissions:', 1)[0] == '  push:\n    branches: [main]'
+    assert 'attestations: read' in workflow
+    assert 'gh attestation verify' in workflow
+    assert workflow.index('gh attestation verify') < workflow.index('--expected-digest')
     assert "github.ref == 'refs/heads/main'" in workflow
     assert '--channel main' in workflow
     assert '--channel release' not in workflow
