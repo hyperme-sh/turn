@@ -184,12 +184,35 @@ def test_publish_main_reuses_existing_immutable_when_local_rebuild_differs():
             return SimpleNamespace(returncode=0, stdout='', stderr='')
         return SimpleNamespace(stdout='', returncode=0)
 
-    result = publication.publish_main(REVISION, different_local, include_latest=True, run=run)
+    result = publication.publish_main(
+        REVISION, different_local, include_latest=True,
+        expected_manifest_digest=MANIFEST_DIGEST, run=run)
     assert result['manifest_digest'] == MANIFEST_DIGEST
     assert result['published_tags'] == [f'sha-{REVISION}', 'latest']
     assert created_latest == [['docker', 'buildx', 'imagetools', 'create', '--prefer-index=false', '--tag',
                                'ghcr.io/hyperme-sh/turn/runtime:latest',
                                f'ghcr.io/hyperme-sh/turn/runtime:sha-{REVISION}']]
+
+
+def test_unverified_existing_immutable_tag_is_rejected():
+    different_local = 'sha256:' + 'd' * 64
+
+    def run(args, **kwargs):
+        return imagetools_result(args) or SimpleNamespace(stdout='', returncode=0)
+
+    with pytest.raises(ValueError, match='not verified'):
+        publication.publish_main(REVISION, different_local, include_latest=False, run=run)
+
+
+def test_existing_immutable_tag_matches_local_config_without_expected_digest():
+    def run(args, **kwargs):
+        if args[1:3] == ['image', 'inspect']:
+            return SimpleNamespace(stdout=json.dumps([{'Id': IMAGE,
+                'Config': {'Labels': {'org.opencontainers.image.revision': REVISION}}}]))
+        return imagetools_result(args) or SimpleNamespace(stdout='', returncode=0)
+
+    result = publication.publish_main(REVISION, IMAGE, include_latest=False, run=run)
+    assert result['manifest_digest'] == MANIFEST_DIGEST
 
 
 def test_registry_absent_errors_fail_closed():

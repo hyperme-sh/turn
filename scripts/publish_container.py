@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -113,6 +114,19 @@ def preflight_immutable_tag(plan, run=subprocess.run):
     return immutable, not registry_tag_absent(immutable, run)
 
 
+def verify_existing_immutable_tag(immutable_ref, image_id, expected_manifest_digest, run=subprocess.run):
+    manifest_digest, config_digest = registry_manifest_ref_data(immutable_ref, run)
+    if config_digest == image_id:
+        return manifest_digest
+    if expected_manifest_digest:
+        if not re.fullmatch(r'sha256:[0-9a-f]{64}', expected_manifest_digest):
+            raise ValueError('Expected trusted registry manifest digest')
+        if manifest_digest != expected_manifest_digest:
+            raise ValueError('Existing immutable tag does not match trusted qualification digest')
+        return manifest_digest
+    raise ValueError('Existing immutable registry tag is not verified by the qualified image or trusted digest')
+
+
 def promote_moving_latest(immutable_ref, revision, run=subprocess.run):
     latest = REGISTRY_IMAGE + ':latest'
     immutable_manifest = registry_manifest_digest(immutable_ref, run)
@@ -148,13 +162,14 @@ def publish(plan, run=subprocess.run, targets=None):
     return manifest_digest
 
 
-def publish_main(revision, image_id, include_latest, run=subprocess.run):
+def publish_main(revision, image_id, include_latest, expected_manifest_digest=None, run=subprocess.run):
     plan = publication_plan(revision, image_id, 'main')
     immutable, present = preflight_immutable_tag(plan, run)
     published_tags = [f'sha-{revision}']
     if present:
-        digest = registry_manifest_digest(immutable, run)
-        _emit_diagnostic({'reused_immutable': immutable, 'manifest_digest': digest, 'revision': revision})
+        digest = verify_existing_immutable_tag(immutable, image_id, expected_manifest_digest, run)
+        _emit_diagnostic({'reused_immutable': immutable, 'manifest_digest': digest, 'revision': revision,
+                          'trusted_digest': expected_manifest_digest})
     else:
         digest = publish(plan, run, [immutable])
     if include_latest:
@@ -171,14 +186,18 @@ def cli(argv=None):
     parser.add_argument('--version')
     parser.add_argument('--moving-latest', action='store_true',
                         help='Also publish the moving :latest tag (main channel only)')
+    parser.add_argument('--expected-digest',
+                        help='Trusted immutable-tag manifest digest from a verified qualification record')
     parser.add_argument('--publish', action='store_true')
     args = parser.parse_args(argv)
     include_latest = args.moving_latest and args.channel == 'main'
+    expected_digest = args.expected_digest or os.environ.get('EXPECTED_MANIFEST_DIGEST')
     plan = publication_plan(args.revision, args.image_id, args.channel, args.version,
                             include_latest=include_latest)
     if args.publish:
         if args.channel == 'main':
-            print(json.dumps(publish_main(args.revision, args.image_id, include_latest)))
+            print(json.dumps(publish_main(args.revision, args.image_id, include_latest,
+                                         expected_manifest_digest=expected_digest)))
         else:
             print(json.dumps(plan, indent=2), file=sys.stderr)
             publish(plan)
