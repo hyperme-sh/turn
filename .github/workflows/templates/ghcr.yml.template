@@ -40,6 +40,7 @@ jobs:
           bash scripts/check-distribution.sh
       - name: Publish the qualified image
         env:
+          GH_TOKEN: ${{ github.token }}
           GHCR_TOKEN: ${{ github.token }}
         shell: bash
         run: |

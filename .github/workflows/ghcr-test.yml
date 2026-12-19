@@ -68,10 +68,12 @@ jobs:
                        and .repository == $repo and .revision == $sha and .image == $image)
                 | .digest | select(test("^sha256:[0-9a-f]{64}$"))')
             image_id=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["image_id"])' "$PREPARED_OUTPUT/image.json")
-            if [[ "$digest" != "$image_id" ]]; then
-              echo "Recorded qualification digest does not match the qualified image config ID."
-              exit 1
-            fi
+            python3 -c 'import importlib.util, pathlib, sys
+spec = importlib.util.spec_from_file_location("publication", pathlib.Path("scripts/publish_container.py"))
+publication = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(publication)
+publication.verify_recorded_qualification(sys.argv[1], sys.argv[2], sys.argv[3])' \
+              "$GITHUB_SHA" "$image_id" "$digest"
             if [[ "$moving_latest" == true ]]; then
               publish_args=(--moving-latest)
             else

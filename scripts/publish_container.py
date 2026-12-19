@@ -1,8 +1,10 @@
 """Publish a previously qualified image; authentication is supplied only by CI."""
 import argparse
+import hashlib
 import json
 import re
 import subprocess
+import sys
 
 REGISTRY_IMAGE = 'ghcr.io/hyperme-sh/turn/runtime'
 NOT_FOUND_PHRASES = (
@@ -14,6 +16,10 @@ NOT_FOUND_PHRASES = (
 
 class RegistryLookupError(RuntimeError):
     """Registry errors other than an absent tag."""
+
+
+def _emit_diagnostic(payload):
+    print(json.dumps(payload), file=sys.stderr)
 
 
 def publication_plan(revision, image_id, channel, version=None, include_latest=False):
@@ -37,6 +43,12 @@ def _registry_output(result):
     return f'{result.stderr or ""}{result.stdout or ""}'
 
 
+def _run_docker(args, run=subprocess.run, *, capture=False):
+    if capture:
+        return run(args, check=True, capture_output=True, text=True)
+    return run(args, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
+
+
 def registry_tag_absent(ref, run=subprocess.run):
     result = run(['docker', 'buildx', 'imagetools', 'inspect', ref],
                  capture_output=True, text=True)
@@ -48,12 +60,41 @@ def registry_tag_absent(ref, run=subprocess.run):
     raise RegistryLookupError(f'Unable to inspect registry tag {ref}: {_registry_output(result).strip()}')
 
 
-def remote_image_id(ref, run=subprocess.run):
-    run(['docker', 'pull', ref], check=True)
-    remote = run(['docker', 'image', 'inspect', ref],
-                 check=True, capture_output=True, text=True)
-    inspected, = json.loads(remote.stdout)
-    return inspected['Id']
+def registry_manifest_bytes(ref, run=subprocess.run):
+    result = run(['docker', 'buildx', 'imagetools', 'inspect', '--raw', ref],
+                 capture_output=True, text=False)
+    if result.returncode != 0:
+        raise RegistryLookupError(f'Unable to read registry manifest for {ref}: {_registry_output(result).strip()}')
+    raw = result.stdout
+    if isinstance(raw, str):
+        raw = raw.encode()
+    return raw
+
+
+def registry_manifest_digest(ref, run=subprocess.run):
+    return f'sha256:{hashlib.sha256(registry_manifest_bytes(ref, run)).hexdigest()}'
+
+
+def registry_config_digest(ref, run=subprocess.run):
+    result = run(['docker', 'buildx', 'imagetools', 'inspect', ref,
+                  '--format', '{{.Manifest.Config.Digest}}'],
+                 capture_output=True, text=True)
+    if result.returncode != 0:
+        raise RegistryLookupError(f'Unable to read registry config digest for {ref}: {_registry_output(result).strip()}')
+    digest = result.stdout.strip()
+    if not re.fullmatch(r'sha256:[0-9a-f]{64}', digest):
+        raise ValueError(f'Unexpected config digest for {ref}')
+    return digest
+
+
+def verify_recorded_qualification(revision, image_id, recorded_manifest_digest, run=subprocess.run):
+    if not re.fullmatch(r'sha256:[0-9a-f]{64}', recorded_manifest_digest):
+        raise ValueError('Expected recorded registry manifest digest')
+    immutable = f'{REGISTRY_IMAGE}:sha-{revision}'
+    if registry_manifest_digest(immutable, run) != recorded_manifest_digest:
+        raise ValueError('Recorded manifest digest does not match the immutable registry tag')
+    if registry_config_digest(immutable, run) != image_id:
+        raise ValueError('Immutable registry tag config digest does not match the qualified image')
 
 
 def preflight_immutable_tag(plan, run=subprocess.run):
@@ -61,8 +102,7 @@ def preflight_immutable_tag(plan, run=subprocess.run):
     immutable = next(target for target in plan['targets'] if ':sha-' in target)
     if registry_tag_absent(immutable, run):
         return immutable, False
-    remote_id = remote_image_id(immutable, run)
-    if remote_id != plan['image_id']:
+    if registry_config_digest(immutable, run) != plan['image_id']:
         raise ValueError('Existing immutable registry tag differs from qualified image')
     return immutable, True
 
@@ -74,36 +114,37 @@ def publish(plan, run=subprocess.run, targets=None):
     if (inspected['Id'] != plan['image_id'] or
             inspected['Config'].get('Labels', {}).get('org.opencontainers.image.revision') != plan['revision']):
         raise ValueError('Qualified image identity or revision changed')
-    digest = None
+    manifest_digest = None
     for target in targets or plan['targets']:
         try:
-            run(['docker', 'tag', plan['image_id'], target], check=True)
-            run(['docker', 'push', target], check=True)
-            remote_id = remote_image_id(target, run)
-            if remote_id != plan['image_id']:
+            _run_docker(['docker', 'tag', plan['image_id'], target], run)
+            _run_docker(['docker', 'push', target], run)
+            config_digest = registry_config_digest(target, run)
+            if config_digest != plan['image_id']:
                 raise ValueError('Published tag differs from qualified image')
-            print(json.dumps({'published': target, 'image_id': remote_id,
-                              'revision': plan['revision']}))
+            observed_manifest = registry_manifest_digest(target, run)
+            _emit_diagnostic({'published': target, 'config_digest': config_digest,
+                              'manifest_digest': observed_manifest, 'revision': plan['revision']})
             if ':sha-' in target:
-                digest = remote_id
+                manifest_digest = observed_manifest
         finally:
-            run(['docker', 'image', 'rm', target], check=False)
-    return digest
+            run(['docker', 'image', 'rm', target], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return manifest_digest
 
 
 def publish_main(revision, image_id, include_latest, run=subprocess.run):
     plan = publication_plan(revision, image_id, 'main')
-    _, present = preflight_immutable_tag(plan, run)
-    digest = plan['image_id']
-    if not present:
-        digest = publish(plan, run, [plan['targets'][0]])
+    immutable, present = preflight_immutable_tag(plan, run)
+    if present:
+        digest = registry_manifest_digest(immutable, run)
+    else:
+        digest = publish(plan, run, [immutable])
     if include_latest:
-        latest = REGISTRY_IMAGE + ':latest'
-        publish(plan, run, [latest])
+        publish(plan, run, [REGISTRY_IMAGE + ':latest'])
     return digest
 
 
-if __name__ == '__main__':
+def cli(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument('--revision', required=True)
     parser.add_argument('--image-id', required=True)
@@ -112,7 +153,7 @@ if __name__ == '__main__':
     parser.add_argument('--moving-latest', action='store_true',
                         help='Also publish the moving :latest tag (main channel only)')
     parser.add_argument('--publish', action='store_true')
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     include_latest = args.moving_latest and args.channel == 'main'
     plan = publication_plan(args.revision, args.image_id, args.channel, args.version,
                             include_latest=include_latest)
@@ -121,7 +162,11 @@ if __name__ == '__main__':
             digest = publish_main(args.revision, args.image_id, include_latest)
             print(json.dumps({'qualified_digest': digest, 'revision': args.revision}))
         else:
-            print(json.dumps(plan, indent=2))
+            print(json.dumps(plan, indent=2), file=sys.stderr)
             publish(plan)
     else:
         print(json.dumps(plan, indent=2))
+
+
+if __name__ == '__main__':
+    cli()

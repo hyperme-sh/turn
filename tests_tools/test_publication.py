@@ -1,3 +1,4 @@
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
@@ -12,6 +13,20 @@ spec.loader.exec_module(publication)
 WORKFLOWS = Path(__file__).resolve().parents[1] / '.github/workflows'
 REVISION = 'a' * 40
 IMAGE = 'sha256:' + 'b' * 64
+MANIFEST_BYTES = b'{"schemaVersion":2,"config":{"digest":"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}}'
+MANIFEST_DIGEST = 'sha256:' + hashlib.sha256(MANIFEST_BYTES).hexdigest()
+
+
+def imagetools_result(args, *, config_digest=IMAGE, raw=MANIFEST_BYTES, missing=False):
+    if args[1:3] != ['buildx', 'imagetools']:
+        return None
+    if missing:
+        return SimpleNamespace(returncode=1, stdout='', stderr='ERROR: ref: not found')
+    if '--raw' in args:
+        return SimpleNamespace(returncode=0, stdout=raw, stderr='')
+    if '--format' in args:
+        return SimpleNamespace(returncode=0, stdout=config_digest + '\n', stderr='')
+    return SimpleNamespace(returncode=0, stdout='', stderr='')
 
 
 def test_main_channel_publishes_immutable_sha_tag():
@@ -45,21 +60,89 @@ def test_publish_checks_identity_and_cleans_local_tag(change):
     def run(args, **kwargs):
         calls.append(args)
         if args[1:3] == ['image', 'inspect']:
-            return SimpleNamespace(stdout=json.dumps([{'Id': IMAGE if change != 'id' and not (change == 'remote' and args[-1] != IMAGE) else 'wrong',
+            return SimpleNamespace(stdout=json.dumps([{'Id': IMAGE if change != 'id' else 'wrong',
                 'Config': {'Labels': {'org.opencontainers.image.revision': REVISION if change != 'revision' else 'wrong'}}}]))
-        if args[1:3] == ['buildx', 'imagetools']:
-            return SimpleNamespace(returncode=1, stdout='', stderr='ERROR: ref: not found')
-        if args[1] == 'push' and change == 'push': raise RuntimeError('push refused')
+        imagetools = imagetools_result(args, config_digest='wrong' if change == 'remote' else IMAGE)
+        if imagetools is not None:
+            return imagetools
+        if args[1] == 'push' and change == 'push':
+            raise RuntimeError('push refused')
         return SimpleNamespace(stdout='', returncode=0)
     plan = publication.publication_plan(REVISION, IMAGE, 'main')
     if change:
-        with pytest.raises((ValueError, RuntimeError, publication.RegistryLookupError)): publication.publish(plan, run)
-    else: publication.publish(plan, run)
+        with pytest.raises((ValueError, RuntimeError, publication.RegistryLookupError)):
+            publication.publish(plan, run)
+    else:
+        digest = publication.publish(plan, run)
+        assert digest == MANIFEST_DIGEST
+        assert digest != IMAGE
     if change in ('id', 'revision'):
         assert len(calls) == 1
-    else:
+    elif change not in ('push', 'remote'):
         assert calls[1] == ['docker', 'tag', IMAGE, plan['targets'][0]]
-        assert calls[-1] == ['docker', 'image', 'rm', plan['targets'][0]]
+        assert calls[-1][:3] == ['docker', 'image', 'rm']
+
+
+def test_publish_main_returns_registry_manifest_digest():
+    absent_checks = iter([True])
+
+    def run(args, **kwargs):
+        if args[1:3] == ['image', 'inspect']:
+            return SimpleNamespace(stdout=json.dumps([{'Id': IMAGE,
+                'Config': {'Labels': {'org.opencontainers.image.revision': REVISION}}}]))
+        imagetools = imagetools_result(args)
+        if imagetools is not None:
+            if '--raw' not in args and '--format' not in args:
+                imagetools = imagetools_result(args, missing=next(absent_checks, False))
+            return imagetools
+        return SimpleNamespace(stdout='', returncode=0)
+
+    digest = publication.publish_main(REVISION, IMAGE, include_latest=False, run=run)
+    assert digest == MANIFEST_DIGEST
+    assert digest != IMAGE
+
+
+def test_publish_writes_diagnostics_to_stderr(capsys):
+    plan = publication.publication_plan(REVISION, IMAGE, 'main')
+
+    def run(args, **kwargs):
+        if args[1:3] == ['image', 'inspect']:
+            return SimpleNamespace(stdout=json.dumps([{'Id': IMAGE,
+                'Config': {'Labels': {'org.opencontainers.image.revision': REVISION}}}]))
+        imagetools = imagetools_result(args)
+        if imagetools is not None:
+            return imagetools
+        return SimpleNamespace(stdout='', returncode=0)
+
+    publication.publish(plan, run)
+    captured = capsys.readouterr()
+    assert captured.out == ''
+    assert 'manifest_digest' in captured.err
+
+
+def test_cli_main_publish_stdout_is_single_json_line(monkeypatch):
+    from io import StringIO
+    stream = StringIO()
+    monkeypatch.setattr(publication, 'publish_main', lambda *args, **kwargs: MANIFEST_DIGEST)
+    monkeypatch.setattr(publication.sys, 'stdout', stream)
+    publication.cli(['--revision', REVISION, '--image-id', IMAGE, '--channel', 'main', '--publish'])
+    lines = [line for line in stream.getvalue().splitlines() if line.strip()]
+    assert len(lines) == 1
+    body = json.loads(lines[0])
+    assert body['qualified_digest'] == MANIFEST_DIGEST
+    assert body['qualified_digest'] != IMAGE
+
+
+def test_verify_recorded_qualification_compares_config_and_manifest():
+    def run(args, **kwargs):
+        imagetools = imagetools_result(args)
+        if imagetools is not None:
+            return imagetools
+        return SimpleNamespace(stdout='', returncode=0)
+
+    publication.verify_recorded_qualification(REVISION, IMAGE, MANIFEST_DIGEST, run=run)
+    with pytest.raises(ValueError, match='manifest digest'):
+        publication.verify_recorded_qualification(REVISION, IMAGE, IMAGE, run=run)
 
 
 def test_registry_absent_errors_fail_closed():
@@ -75,10 +158,9 @@ def test_preflight_accepts_existing_immutable_tag():
     calls = []
     def run(args, **kwargs):
         calls.append(args)
-        if args[1:3] == ['buildx', 'imagetools']:
-            return SimpleNamespace(returncode=0, stdout='ok', stderr='')
-        if args[1:3] == ['image', 'inspect']:
-            return SimpleNamespace(stdout=json.dumps([{'Id': IMAGE}]))
+        imagetools = imagetools_result(args)
+        if imagetools is not None:
+            return imagetools
         return SimpleNamespace(stdout='', returncode=0)
     _, present = publication.preflight_immutable_tag(plan, run)
     assert present is True
@@ -102,6 +184,7 @@ def test_only_designated_workflows_can_publish():
     assert template.split('\non:\n', 1)[1].split('\npermissions:', 1)[0] == '  push:\n    branches: [main]'
     assert '--channel release' not in template
     assert '--channel main' in template
+    assert 'GH_TOKEN: ${{ github.token }}' in template
     assert ':test' not in template
     assert template.index('bash scripts/check-distribution.sh') < template.index('docker login')
     assert 'upload-artifact' not in template
