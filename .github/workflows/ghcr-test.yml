@@ -1,11 +1,11 @@
-name: GHCR TEST publication
+name: GHCR main publication
 on:
   push:
     branches: [main]
 permissions:
   contents: read
 concurrency:
-  group: ghcr-runtime-test
+  group: ghcr-runtime-main
   cancel-in-progress: false
 jobs:
   runtime:
@@ -47,37 +47,53 @@ jobs:
         run: |
           set -euo pipefail
           main_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
-          if [[ "$main_sha" != "$GITHUB_SHA" ]]; then
-            echo "This build was superseded before updating the moving TEST channel."
-            exit 0
+          moving_latest=false
+          if [[ "$main_sha" == "$GITHUB_SHA" ]]; then
+            moving_latest=true
           fi
           export DOCKER_CONFIG="$PREPARED_OUTPUT/docker-auth"
           mkdir -m 700 "$DOCKER_CONFIG"
           trap 'rm -rf -- "$DOCKER_CONFIG"' EXIT
           printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           repo="ghcr.io/hyperme-sh/turn/runtime"
-          record_error=$(mktemp "$DOCKER_CONFIG/test-release.XXXXXX")
-          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/test-$GITHUB_SHA"     --jq 'select(.prerelease and (.draft | not)) | .id' > "$DOCKER_CONFIG/test-release-id" 2>"$record_error"; then
-            test -s "$DOCKER_CONFIG/test-release-id"
+          record_error=$(mktemp "$DOCKER_CONFIG/main-release.XXXXXX")
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/test-$GITHUB_SHA" \
+            --jq 'select(.prerelease and (.draft | not)) | .id' > "$DOCKER_CONFIG/main-release-id" 2>"$record_error"; then
+            test -s "$DOCKER_CONFIG/main-release-id"
             [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/test-$GITHUB_SHA" --jq .object.sha)" == "$GITHUB_SHA" ]]
             digest=$(gh release download "test-$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --pattern release-manifest.json --output - |
               jq -er --arg repo "$GITHUB_REPOSITORY" --arg sha "$GITHUB_SHA" --arg image "$repo" '
-                select(.schema == 1 and .channel == "test" and .repository == $repo and .revision == $sha and .image == $image)
+                select(.schema == 1
+                       and (.channel == "test" or .channel == "main")
+                       and .repository == $repo and .revision == $sha and .image == $image)
                 | .digest | select(test("^sha256:[0-9a-f]{64}$"))')
-            [[ "$(docker buildx imagetools inspect "$repo:sha-$GITHUB_SHA" --format '{{printf "%s" .Manifest.Digest}}')" == "$digest" ]]
+            image_id=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["image_id"])' "$PREPARED_OUTPUT/image.json")
+            if [[ "$digest" != "$image_id" ]]; then
+              echo "Recorded qualification digest does not match the qualified image config ID."
+              exit 1
+            fi
+            if [[ "$moving_latest" == true ]]; then
+              publish_args=(--moving-latest)
+            else
+              publish_args=()
+            fi
+            python3 scripts/publish_container.py --revision "$GITHUB_SHA" --image-id "$image_id" \
+              --channel main "${publish_args[@]}" --publish
             echo "digest=$digest" >> "$GITHUB_OUTPUT"
             exit 0
           elif ! grep -Fq '(HTTP 404)' "$record_error"; then
-            echo "Could not check for an existing TEST release."
+            echo "Could not check for an existing main qualification release."
             exit 1
           fi
           unset GH_TOKEN
           image_id=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["image_id"])' "$PREPARED_OUTPUT/image.json")
-          python3 scripts/publish_container.py --revision "$GITHUB_SHA" --image-id "$image_id" --channel test --publish
-          digest=$(docker buildx imagetools inspect "$repo:test" --format '{{printf "%s" .Manifest.Digest}}')
-          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
-          docker buildx imagetools create --prefer-index=false --tag "$repo:sha-$GITHUB_SHA" "$repo@$digest"
-          [[ "$(docker buildx imagetools inspect "$repo:sha-$GITHUB_SHA" --format '{{printf "%s" .Manifest.Digest}}')" == "$digest" ]]
+          if [[ "$moving_latest" == true ]]; then
+            publish_args=(--moving-latest)
+          else
+            publish_args=()
+          fi
+          digest=$(python3 scripts/publish_container.py --revision "$GITHUB_SHA" --image-id "$image_id" \
+            --channel main "${publish_args[@]}" --publish | jq -er '.qualified_digest')
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
       - name: Remove owned image and temporary files
         if: always()
@@ -111,6 +127,6 @@ jobs:
     env:
       DIGEST: ${{ needs.runtime.outputs.digest }}
     steps:
-      - name: Confirm the digest recorded by TEST publication
+      - name: Confirm the digest recorded by main publication
         shell: bash
         run: '[[ "$DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]'

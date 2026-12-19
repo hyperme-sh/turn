@@ -44,13 +44,24 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          main_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          moving_latest=false
+          if [[ "$main_sha" == "$GITHUB_SHA" ]]; then
+            moving_latest=true
+          fi
           export DOCKER_CONFIG="$PREPARED_OUTPUT/docker-auth"
           mkdir -m 700 "$DOCKER_CONFIG"
           trap 'rm -rf -- "$DOCKER_CONFIG"' EXIT
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           unset GHCR_TOKEN
           image_id=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["image_id"])' "$PREPARED_OUTPUT/image.json")
-          python3 scripts/publish_container.py --revision "$GITHUB_SHA" --image-id "$image_id" --channel test --publish
+          if [[ "$moving_latest" == true ]]; then
+            publish_args=(--moving-latest)
+          else
+            publish_args=()
+          fi
+          python3 scripts/publish_container.py --revision "$GITHUB_SHA" --image-id "$image_id" \
+            --channel main "${publish_args[@]}" --publish
       - name: Remove owned image and temporary files
         if: always()
         shell: bash
