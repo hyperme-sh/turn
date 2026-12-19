@@ -71,20 +71,32 @@ def registry_manifest_bytes(ref, run=subprocess.run):
     return raw
 
 
+def manifest_config_digest_from_raw(raw):
+    try:
+        manifest = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise ValueError('Registry manifest is not valid JSON') from exc
+    config = manifest.get('config')
+    if not isinstance(config, dict):
+        raise ValueError('Registry manifest is missing config.digest')
+    digest = config.get('digest')
+    if not re.fullmatch(r'sha256:[0-9a-f]{64}', digest or ''):
+        raise ValueError('Registry manifest is missing config.digest')
+    return digest
+
+
+def registry_manifest_ref_data(ref, run=subprocess.run):
+    raw = registry_manifest_bytes(ref, run)
+    return (f'sha256:{hashlib.sha256(raw).hexdigest()}',
+            manifest_config_digest_from_raw(raw))
+
+
 def registry_manifest_digest(ref, run=subprocess.run):
-    return f'sha256:{hashlib.sha256(registry_manifest_bytes(ref, run)).hexdigest()}'
+    return registry_manifest_ref_data(ref, run)[0]
 
 
 def registry_config_digest(ref, run=subprocess.run):
-    result = run(['docker', 'buildx', 'imagetools', 'inspect', ref,
-                  '--format', '{{.Manifest.Config.Digest}}'],
-                 capture_output=True, text=True)
-    if result.returncode != 0:
-        raise RegistryLookupError(f'Unable to read registry config digest for {ref}: {_registry_output(result).strip()}')
-    digest = result.stdout.strip()
-    if not re.fullmatch(r'sha256:[0-9a-f]{64}', digest):
-        raise ValueError(f'Unexpected config digest for {ref}')
-    return digest
+    return registry_manifest_ref_data(ref, run)[1]
 
 
 def verify_recorded_qualification(revision, image_id, recorded_manifest_digest, run=subprocess.run):
@@ -119,10 +131,9 @@ def publish(plan, run=subprocess.run, targets=None):
         try:
             _run_docker(['docker', 'tag', plan['image_id'], target], run)
             _run_docker(['docker', 'push', target], run)
-            config_digest = registry_config_digest(target, run)
+            observed_manifest, config_digest = registry_manifest_ref_data(target, run)
             if config_digest != plan['image_id']:
                 raise ValueError('Published tag differs from qualified image')
-            observed_manifest = registry_manifest_digest(target, run)
             _emit_diagnostic({'published': target, 'config_digest': config_digest,
                               'manifest_digest': observed_manifest, 'revision': plan['revision']})
             if ':sha-' in target:

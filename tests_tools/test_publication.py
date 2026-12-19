@@ -17,16 +17,22 @@ MANIFEST_BYTES = b'{"schemaVersion":2,"config":{"digest":"sha256:bbbbbbbbbbbbbbb
 MANIFEST_DIGEST = 'sha256:' + hashlib.sha256(MANIFEST_BYTES).hexdigest()
 
 
-def imagetools_result(args, *, config_digest=IMAGE, raw=MANIFEST_BYTES, missing=False):
+def imagetools_result(args, *, raw=MANIFEST_BYTES, missing=False):
     if args[1:3] != ['buildx', 'imagetools']:
         return None
     if missing:
         return SimpleNamespace(returncode=1, stdout='', stderr='ERROR: ref: not found')
     if '--raw' in args:
         return SimpleNamespace(returncode=0, stdout=raw, stderr='')
-    if '--format' in args:
-        return SimpleNamespace(returncode=0, stdout=config_digest + '\n', stderr='')
     return SimpleNamespace(returncode=0, stdout='', stderr='')
+
+
+def test_manifest_config_digest_from_raw_manifest_json():
+    assert publication.manifest_config_digest_from_raw(MANIFEST_BYTES) == IMAGE
+    with pytest.raises(ValueError, match='valid JSON'):
+        publication.manifest_config_digest_from_raw(b'not-json')
+    with pytest.raises(ValueError, match='config.digest'):
+        publication.manifest_config_digest_from_raw(b'{"schemaVersion":2}')
 
 
 def test_main_channel_publishes_immutable_sha_tag():
@@ -62,8 +68,11 @@ def test_publish_checks_identity_and_cleans_local_tag(change):
         if args[1:3] == ['image', 'inspect']:
             return SimpleNamespace(stdout=json.dumps([{'Id': IMAGE if change != 'id' else 'wrong',
                 'Config': {'Labels': {'org.opencontainers.image.revision': REVISION if change != 'revision' else 'wrong'}}}]))
-        imagetools = imagetools_result(args, config_digest='wrong' if change == 'remote' else IMAGE)
+        imagetools = imagetools_result(args)
         if imagetools is not None:
+            if change == 'remote' and '--raw' in args:
+                wrong = json.dumps({'schemaVersion': 2, 'config': {'digest': 'sha256:' + 'c' * 64}}).encode()
+                return SimpleNamespace(returncode=0, stdout=wrong, stderr='')
             return imagetools
         if args[1] == 'push' and change == 'push':
             raise RuntimeError('push refused')
