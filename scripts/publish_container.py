@@ -46,7 +46,7 @@ def _registry_output(result):
 def _run_docker(args, run=subprocess.run, *, capture=False):
     if capture:
         return run(args, check=True, capture_output=True, text=True)
-    return run(args, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
+    return run(args, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def registry_tag_absent(ref, run=subprocess.run):
@@ -116,7 +116,8 @@ def preflight_immutable_tag(plan, run=subprocess.run):
 def promote_moving_latest(immutable_ref, revision, run=subprocess.run):
     latest = REGISTRY_IMAGE + ':latest'
     immutable_manifest = registry_manifest_digest(immutable_ref, run)
-    _run_docker(['docker', 'buildx', 'imagetools', 'create', '--tag', latest, immutable_ref], run)
+    _run_docker(['docker', 'buildx', 'imagetools', 'create', '--prefer-index=false', '--tag',
+                 latest, immutable_ref], run)
     if registry_manifest_digest(latest, run) != immutable_manifest:
         raise ValueError('Latest tag manifest differs from the immutable registry tag')
     _emit_diagnostic({'promoted_latest': latest, 'from': immutable_ref,
@@ -150,6 +151,7 @@ def publish(plan, run=subprocess.run, targets=None):
 def publish_main(revision, image_id, include_latest, run=subprocess.run):
     plan = publication_plan(revision, image_id, 'main')
     immutable, present = preflight_immutable_tag(plan, run)
+    published_tags = [f'sha-{revision}']
     if present:
         digest = registry_manifest_digest(immutable, run)
         _emit_diagnostic({'reused_immutable': immutable, 'manifest_digest': digest, 'revision': revision})
@@ -157,7 +159,8 @@ def publish_main(revision, image_id, include_latest, run=subprocess.run):
         digest = publish(plan, run, [immutable])
     if include_latest:
         promote_moving_latest(immutable, revision, run)
-    return digest
+        published_tags.append('latest')
+    return {'manifest_digest': digest, 'published_tags': published_tags, 'revision': revision}
 
 
 def cli(argv=None):
@@ -175,8 +178,7 @@ def cli(argv=None):
                             include_latest=include_latest)
     if args.publish:
         if args.channel == 'main':
-            digest = publish_main(args.revision, args.image_id, include_latest)
-            print(json.dumps({'qualified_digest': digest, 'revision': args.revision}))
+            print(json.dumps(publish_main(args.revision, args.image_id, include_latest)))
         else:
             print(json.dumps(plan, indent=2), file=sys.stderr)
             publish(plan)

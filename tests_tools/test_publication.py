@@ -3,6 +3,7 @@ import importlib.util
 import json
 from pathlib import Path
 import re
+import subprocess
 from types import SimpleNamespace
 
 import pytest
@@ -106,9 +107,10 @@ def test_publish_main_returns_registry_manifest_digest():
             return imagetools
         return SimpleNamespace(stdout='', returncode=0)
 
-    digest = publication.publish_main(REVISION, IMAGE, include_latest=False, run=run)
-    assert digest == MANIFEST_DIGEST
-    assert digest != IMAGE
+    result = publication.publish_main(REVISION, IMAGE, include_latest=False, run=run)
+    assert result['manifest_digest'] == MANIFEST_DIGEST
+    assert result['manifest_digest'] != IMAGE
+    assert result['published_tags'] == [f'sha-{REVISION}']
 
 
 def test_publish_writes_diagnostics_to_stderr(capsys):
@@ -132,14 +134,29 @@ def test_publish_writes_diagnostics_to_stderr(capsys):
 def test_cli_main_publish_stdout_is_single_json_line(monkeypatch):
     from io import StringIO
     stream = StringIO()
-    monkeypatch.setattr(publication, 'publish_main', lambda *args, **kwargs: MANIFEST_DIGEST)
+    monkeypatch.setattr(publication, 'publish_main', lambda *args, **kwargs: {
+        'manifest_digest': MANIFEST_DIGEST,
+        'published_tags': [f'sha-{REVISION}'],
+        'revision': REVISION,
+    })
     monkeypatch.setattr(publication.sys, 'stdout', stream)
     publication.cli(['--revision', REVISION, '--image-id', IMAGE, '--channel', 'main', '--publish'])
     lines = [line for line in stream.getvalue().splitlines() if line.strip()]
     assert len(lines) == 1
     body = json.loads(lines[0])
-    assert body['qualified_digest'] == MANIFEST_DIGEST
-    assert body['qualified_digest'] != IMAGE
+    assert body['manifest_digest'] == MANIFEST_DIGEST
+    assert body['published_tags'] == [f'sha-{REVISION}']
+    assert body['manifest_digest'] != IMAGE
+
+
+def test_run_docker_does_not_merge_stderr_into_process_stdout():
+    observed = []
+    def run(args, **kwargs):
+        observed.append(kwargs)
+        return SimpleNamespace(returncode=0)
+    publication._run_docker(['docker', 'push', 'example:tag'], run)
+    assert observed[0]['stdout'] is subprocess.DEVNULL
+    assert observed[0]['stderr'] is subprocess.DEVNULL
 
 
 def test_verify_recorded_qualification_matches_registry_manifest_only():
@@ -167,9 +184,10 @@ def test_publish_main_reuses_existing_immutable_when_local_rebuild_differs():
             return SimpleNamespace(returncode=0, stdout='', stderr='')
         return SimpleNamespace(stdout='', returncode=0)
 
-    digest = publication.publish_main(REVISION, different_local, include_latest=True, run=run)
-    assert digest == MANIFEST_DIGEST
-    assert created_latest == [['docker', 'buildx', 'imagetools', 'create', '--tag',
+    result = publication.publish_main(REVISION, different_local, include_latest=True, run=run)
+    assert result['manifest_digest'] == MANIFEST_DIGEST
+    assert result['published_tags'] == [f'sha-{REVISION}', 'latest']
+    assert created_latest == [['docker', 'buildx', 'imagetools', 'create', '--prefer-index=false', '--tag',
                                'ghcr.io/hyperme-sh/turn/runtime:latest',
                                f'ghcr.io/hyperme-sh/turn/runtime:sha-{REVISION}']]
 
@@ -227,7 +245,7 @@ def test_only_designated_workflows_can_publish():
     assert '--moving-latest' in workflow
     assert 'runs-on: ubuntu-24.04' in workflow
     assert workflow.index('bash scripts/check-distribution.sh') < workflow.index('docker login')
-    assert '2>"$DOCKER_CONFIG/publish.log" | jq -er' in workflow
+    assert '2>"$DOCKER_CONFIG/publish.log" | jq -er \'.manifest_digest\'' in workflow
     assert 'upload-artifact' not in workflow
 
 

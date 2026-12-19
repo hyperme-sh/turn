@@ -62,7 +62,7 @@ jobs:
             publish_args=()
           fi
           python3 scripts/publish_container.py --revision "$GITHUB_SHA" --image-id "$image_id" \
-            --channel main "${publish_args[@]}" --publish
+            --channel main "${publish_args[@]}" --publish 2>"$DOCKER_CONFIG/publish.log"
       - name: Remove owned image and temporary files
         if: always()
         shell: bash
