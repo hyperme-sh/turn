@@ -99,24 +99,28 @@ def registry_config_digest(ref, run=subprocess.run):
     return registry_manifest_ref_data(ref, run)[1]
 
 
-def verify_recorded_qualification(revision, image_id, recorded_manifest_digest, run=subprocess.run):
+def verify_recorded_qualification(revision, recorded_manifest_digest, run=subprocess.run):
     if not re.fullmatch(r'sha256:[0-9a-f]{64}', recorded_manifest_digest):
         raise ValueError('Expected recorded registry manifest digest')
     immutable = f'{REGISTRY_IMAGE}:sha-{revision}'
     if registry_manifest_digest(immutable, run) != recorded_manifest_digest:
         raise ValueError('Recorded manifest digest does not match the immutable registry tag')
-    if registry_config_digest(immutable, run) != image_id:
-        raise ValueError('Immutable registry tag config digest does not match the qualified image')
 
 
 def preflight_immutable_tag(plan, run=subprocess.run):
-    """Verify sha-<revision> before any :latest mutation; returns the immutable target."""
+    """Return whether sha-<revision> is already present in the registry."""
     immutable = next(target for target in plan['targets'] if ':sha-' in target)
-    if registry_tag_absent(immutable, run):
-        return immutable, False
-    if registry_config_digest(immutable, run) != plan['image_id']:
-        raise ValueError('Existing immutable registry tag differs from qualified image')
-    return immutable, True
+    return immutable, not registry_tag_absent(immutable, run)
+
+
+def promote_moving_latest(immutable_ref, revision, run=subprocess.run):
+    latest = REGISTRY_IMAGE + ':latest'
+    immutable_manifest = registry_manifest_digest(immutable_ref, run)
+    _run_docker(['docker', 'buildx', 'imagetools', 'create', '--tag', latest, immutable_ref], run)
+    if registry_manifest_digest(latest, run) != immutable_manifest:
+        raise ValueError('Latest tag manifest differs from the immutable registry tag')
+    _emit_diagnostic({'promoted_latest': latest, 'from': immutable_ref,
+                      'manifest_digest': immutable_manifest, 'revision': revision})
 
 
 def publish(plan, run=subprocess.run, targets=None):
@@ -148,10 +152,11 @@ def publish_main(revision, image_id, include_latest, run=subprocess.run):
     immutable, present = preflight_immutable_tag(plan, run)
     if present:
         digest = registry_manifest_digest(immutable, run)
+        _emit_diagnostic({'reused_immutable': immutable, 'manifest_digest': digest, 'revision': revision})
     else:
         digest = publish(plan, run, [immutable])
     if include_latest:
-        publish(plan, run, [REGISTRY_IMAGE + ':latest'])
+        promote_moving_latest(immutable, revision, run)
     return digest
 
 

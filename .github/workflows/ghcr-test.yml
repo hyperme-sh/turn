@@ -72,8 +72,8 @@ jobs:
 spec = importlib.util.spec_from_file_location("publication", pathlib.Path("scripts/publish_container.py"))
 publication = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(publication)
-publication.verify_recorded_qualification(sys.argv[1], sys.argv[2], sys.argv[3])' \
-              "$GITHUB_SHA" "$image_id" "$digest"
+publication.verify_recorded_qualification(sys.argv[1], sys.argv[2])' \
+              "$GITHUB_SHA" "$digest"
             if [[ "$moving_latest" == true ]]; then
               publish_args=(--moving-latest)
             else
@@ -95,7 +95,7 @@ publication.verify_recorded_qualification(sys.argv[1], sys.argv[2], sys.argv[3])
             publish_args=()
           fi
           digest=$(python3 scripts/publish_container.py --revision "$GITHUB_SHA" --image-id "$image_id" \
-            --channel main "${publish_args[@]}" --publish | jq -er '.qualified_digest')
+            --channel main "${publish_args[@]}" --publish 2>"$DOCKER_CONFIG/publish.log" | jq -er '.qualified_digest')
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
       - name: Remove owned image and temporary files
         if: always()

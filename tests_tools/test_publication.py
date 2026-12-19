@@ -18,7 +18,7 @@ MANIFEST_DIGEST = 'sha256:' + hashlib.sha256(MANIFEST_BYTES).hexdigest()
 
 
 def imagetools_result(args, *, raw=MANIFEST_BYTES, missing=False):
-    if args[1:3] != ['buildx', 'imagetools']:
+    if args[1:3] != ['buildx', 'imagetools'] or 'create' in args:
         return None
     if missing:
         return SimpleNamespace(returncode=1, stdout='', stderr='ERROR: ref: not found')
@@ -142,16 +142,36 @@ def test_cli_main_publish_stdout_is_single_json_line(monkeypatch):
     assert body['qualified_digest'] != IMAGE
 
 
-def test_verify_recorded_qualification_compares_config_and_manifest():
+def test_verify_recorded_qualification_matches_registry_manifest_only():
     def run(args, **kwargs):
         imagetools = imagetools_result(args)
         if imagetools is not None:
             return imagetools
         return SimpleNamespace(stdout='', returncode=0)
 
-    publication.verify_recorded_qualification(REVISION, IMAGE, MANIFEST_DIGEST, run=run)
+    publication.verify_recorded_qualification(REVISION, MANIFEST_DIGEST, run=run)
     with pytest.raises(ValueError, match='manifest digest'):
-        publication.verify_recorded_qualification(REVISION, IMAGE, IMAGE, run=run)
+        publication.verify_recorded_qualification(REVISION, IMAGE, run=run)
+
+
+def test_publish_main_reuses_existing_immutable_when_local_rebuild_differs():
+    different_local = 'sha256:' + 'd' * 64
+    created_latest = []
+
+    def run(args, **kwargs):
+        imagetools = imagetools_result(args)
+        if imagetools is not None:
+            return imagetools
+        if args[1:4] == ['buildx', 'imagetools', 'create']:
+            created_latest.append(args)
+            return SimpleNamespace(returncode=0, stdout='', stderr='')
+        return SimpleNamespace(stdout='', returncode=0)
+
+    digest = publication.publish_main(REVISION, different_local, include_latest=True, run=run)
+    assert digest == MANIFEST_DIGEST
+    assert created_latest == [['docker', 'buildx', 'imagetools', 'create', '--tag',
+                               'ghcr.io/hyperme-sh/turn/runtime:latest',
+                               f'ghcr.io/hyperme-sh/turn/runtime:sha-{REVISION}']]
 
 
 def test_registry_absent_errors_fail_closed():
@@ -207,6 +227,7 @@ def test_only_designated_workflows_can_publish():
     assert '--moving-latest' in workflow
     assert 'runs-on: ubuntu-24.04' in workflow
     assert workflow.index('bash scripts/check-distribution.sh') < workflow.index('docker login')
+    assert '2>"$DOCKER_CONFIG/publish.log" | jq -er' in workflow
     assert 'upload-artifact' not in workflow
 
 
