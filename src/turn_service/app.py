@@ -122,19 +122,17 @@ def create_app(
             "name": "X-Api-Key",
             "description": (
                 "Product API key (prefix.secret) plus X-Tenant-ID. "
-                "Machine/service credential for integrators. "
-                "s3r.ch later hops SIWE on its own Next origin, then calls "
-                "allocate with this key — Keycloak is not s3r.ch login."
+                "Machine/service credential for integrators."
             ),
         }
         schemes["BearerAuth"] = {
             "type": "http",
             "scheme": "bearer",
-            "bearerFormat": "API key or exchange JWT",
+            "bearerFormat": "API key, exchange JWT or browser access token",
             "description": (
                 "Same product API key as Bearer, or a gateway-minted "
                 "API-key exchange JWT with purpose=service. "
-                "Not Keycloak-as-s3r.ch-login. Not SIWE-as-spanopticon-login."
+                "The s3rch-web user token requires turn:allocate and an edge-bound tenant."
             ),
         }
         app.openapi_schema = schema

@@ -3877,6 +3877,7 @@ dependencies = [
     { name = "controlplane-identity" },
     { name = "controlplane-legacy-auth-bridge" },
     { name = "controlplane-tenancy" },
+    { name = "pyjwt", extra = ["crypto"] },
 ]
 
 [package.dev-dependencies]
@@ -3897,6 +3898,7 @@ requires-dist = [
     { name = "controlplane-identity", git = "https://github.com/hyperme-sh/controlplane-identity.git?rev=v0.15.0" },
     { name = "controlplane-legacy-auth-bridge", git = "https://github.com/hyperme-sh/controlplane-identity.git?subdirectory=compatibility&rev=v0.15.0" },
     { name = "controlplane-tenancy", git = "https://github.com/hyperme-sh/controlplane-tenancy.git?rev=v0.14.0" },
+    { name = "pyjwt", extras = ["crypto"], specifier = ">=2.15.1" },
 ]
 
 [package.metadata.requires-dev]

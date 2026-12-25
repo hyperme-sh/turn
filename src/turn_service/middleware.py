@@ -5,6 +5,7 @@ from __future__ import annotations
 import uuid
 
 from fastapi import Request
+from turn_service.auth import is_jwt_allocation
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from controlplane_tenancy.db_session import (
@@ -19,6 +20,10 @@ class TurnServiceDbMiddleware(BaseHTTPMiddleware):
     """Sets app.current_tenant_id from X-Tenant-ID for RLS; opens one session per request."""
 
     async def dispatch(self, request: Request, call_next):
+        # JWT allocation validates the tenant inside the route. The service
+        # publisher owns its own connection and browser requests are stateless.
+        if is_jwt_allocation(request):
+            return await call_next(request)
         maker = get_session_maker()
         async with maker() as session:
             token = set_db_session(session)

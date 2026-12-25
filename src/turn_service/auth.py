@@ -1,12 +1,4 @@
-"""Product API-key / purpose-grant gate for TURN allocate.
-
-Reuses the Hypermesh IR pattern: marketplace tenant + machine/service
-API key (X-Api-Key or Bearer) or an API-key exchange JWT with
-purpose=service. Format-only on the raw key, same as the router door.
-
-Does not invent SIWE-as-spanopticon-login. Does not accept Keycloak as
-s3r.ch login. Hypermesh renter/ir purposes and hm_* identities stay out.
-"""
+"""TURN access for authenticated browser users and existing service callers."""
 
 from __future__ import annotations
 
@@ -15,6 +7,7 @@ from typing import Any, Literal
 
 from fastapi import HTTPException, Request
 
+from turn_service.browser import browser_identity
 from turn_service.tenant import require_tenant_id
 
 ALLOCATE_AUTH_REQUIRED = "product API key required"
@@ -35,9 +28,10 @@ class AllocateUnauthorized(HTTPException):
 
 @dataclass(frozen=True)
 class AllocateGrant:
-    kind: Literal["api_key", "exchange_jwt"]
+    kind: Literal["api_key", "exchange_jwt", "browser"]
     subject: str
     purpose: str
+    expires_at: int | None = None
 
 
 def looks_like_jwt(token: str) -> bool:
@@ -66,6 +60,11 @@ def _bearer(request: Request) -> str | None:
     if scheme.lower() != "bearer" or not token.strip():
         return None
     return token.strip()
+
+
+def is_jwt_allocation(request: Request) -> bool:
+    return (request.method == "POST" and request.scope["path"] == "/api/v1/turn/allocate"
+            and looks_like_jwt(_bearer(request) or ""))
 
 
 def _api_key_header(request: Request) -> str | None:
@@ -110,7 +109,9 @@ def _exchange_jwt_claims(token: str) -> dict[str, Any] | None:
 
 
 def require_allocate_grant(request: Request) -> AllocateGrant:
-    """Machine/service product credential. Tenant header is required separately."""
+    """Verify issuer credentials before any allocation."""
+    if any(len(request.headers.getlist(key)) > 1 for key in ("authorization", "x-tenant-id", "x-api-key")):
+        raise AllocateUnauthorized()
 
     tenant_id = require_tenant_id(request)
     bearer = _bearer(request)
@@ -121,7 +122,13 @@ def require_allocate_grant(request: Request) -> AllocateGrant:
             raise AllocateUnauthorized()
         if looks_like_jwt(bearer):
             claims = _exchange_jwt_claims(bearer)
-            if claims is None or not _tenant_matches(claims, str(tenant_id)):
+            if claims is None:
+                identity = None if header_key else browser_identity(bearer, str(tenant_id))
+                if identity is None:
+                    raise AllocateUnauthorized()
+                subject, expires = identity
+                return AllocateGrant(kind="browser", subject=subject, purpose="turn:allocate", expires_at=expires)
+            if not _tenant_matches(claims, str(tenant_id)):
                 raise AllocateUnauthorized()
             purpose = str(claims.get("purpose") or "").strip().lower()
             if purpose != ALLOCATE_PURPOSE_SERVICE:
