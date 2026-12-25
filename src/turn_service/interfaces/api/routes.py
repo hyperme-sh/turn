@@ -54,15 +54,17 @@ async def allocate_turn(request: Request, body: AllocateRequest) -> AllocateResp
         min_sec=cfg.ttl_min_sec,
         max_sec=cfg.ttl_max_sec,
     )
-    now = datetime.now(UTC)
+    timing = {}
     hint = body.client_hint or grant.subject
     if grant.expires_at is not None:
+        now = datetime.now(UTC)
+        timing["now"] = now
         hint = grant.subject
         ttl_sec = min(ttl_sec, TTL_DEFAULT_SEC, grant.expires_at - int(now.timestamp()))
         if ttl_sec < cfg.ttl_min_sec:
             raise AllocateUnauthorized("Refresh the browser access token")
     minted = mint_turn_rest_credential(
-        now=now,
+        **timing,
         secret=cfg.auth_secret,
         ttl_sec=ttl_sec,
         client_hint=hint,
