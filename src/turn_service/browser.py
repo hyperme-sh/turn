@@ -13,6 +13,8 @@ from controlplane_identity.account_lifecycle import require_open_account
 from controlplane_identity.nightly import require_original_run
 
 CLIENT = "s3rch-web"
+# Match the s3rch-web issuer SeaLookup and ACL credential-source contract.
+# Both use P-384 coordinates (48 bytes each), independent of stock Gun defaults.
 SEA = re.compile(r"[A-Za-z0-9_-]{64}\.[A-Za-z0-9_-]{64}")
 TENANT_CLAIMS = ("https://spanopticon.dev/tenant_id", "tenant_id")
 

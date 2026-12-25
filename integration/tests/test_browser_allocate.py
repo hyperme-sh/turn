@@ -69,6 +69,7 @@ async def test_browser_ttl_cap(http_client, authorize):
     {"iss": "https://other.example.test"}, {"sub": ""}, {"typ": "ID"}, {"exp": 1},
     {"aud": "account"}, {"azp": "controlplane-frontend"}, {"scope": "turn:allocate-extra"},
     {"purpose": "service"}, {"tenant_id": "other"}, {"principal": None}, {"currentKey": "other"},
+    {"principal": "a"*43+"."+"b"*43},
     {"https://spanopticon.dev/tenant_id": "other"}, {"nightly_run": {}},
 ])
 async def test_reject_unrelated_claims(http_client, authorize, changes):
