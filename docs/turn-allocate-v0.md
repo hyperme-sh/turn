@@ -13,7 +13,11 @@ path; deployment-specific ports and upstream addresses are operator configuratio
 
 ### Auth
 
-Authentication uses a tenant and a product API key or service-purpose grant. This is a machine/service endpoint.
+Signed-in s3r.ch users send their bearer token to the edge. See the
+[browser contract](features/browser-allocation.md) for tenant binding,
+required scope and the five-minute credential limit.
+
+Machine callers continue to use the following service credentials.
 
 | Header | Required | Notes |
 | --- | --- | --- |
