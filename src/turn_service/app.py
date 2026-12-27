@@ -4,80 +4,23 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from controlplane_api.exceptions import ForbiddenException, UnauthorizedException
 from controlplane_api.logging import configure_logging
 from controlplane_api.utils import get_logger
-from controlplane_api.config import settings
-from api.infrastructure.messaging.tenant_event_publisher import (
-    set_tenant_event_publisher,
-    shutdown_tenant_event_publisher,
-)
-from controlplane_tenancy.db_session import configure_session_maker
 from controlplane_api.service_cors import add_optional_service_cors
 from controlplane_api.health import router as health_router
 from controlplane_api.version import router as version_router
-from controlplane_db.session import normalize_database_url
-from controlplane_events import PostgresEventPublisher
 from turn_service.interfaces.api.routes import router as turn_router
-from turn_service.middleware import TurnServiceDbMiddleware
 
 logger = get_logger(__name__)
 
 
-def create_app(
-    *,
-    test_event_sink: list | None = None,
-    enable_db_middleware: bool = True,
-    service_name: str | None = None,
-) -> FastAPI:
-    svc_name = service_name or settings.service_name
-
+def create_app() -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         configure_logging()
-        engine = None
-        if enable_db_middleware:
-            engine = create_async_engine(normalize_database_url(settings.database_url))
-            maker = async_sessionmaker(engine, expire_on_commit=False, autoflush=False)
-            configure_session_maker(maker)
-            app.state.async_engine = engine
-
-        if test_event_sink is not None:
-
-            class _ListSink:
-                async def publish(
-                    self,
-                    *,
-                    tenant_id,
-                    event_type: str,
-                    payload: dict,
-                    correlation_id: str | None = None,
-                ) -> None:
-                    test_event_sink.append(
-                        {
-                            "tenant_id": tenant_id,
-                            "event_type": event_type,
-                            "payload": payload,
-                            "correlation_id": correlation_id,
-                        }
-                    )
-
-            set_tenant_event_publisher(_ListSink())
-        elif settings.database_url:
-            publisher = PostgresEventPublisher(settings.database_url, svc_name)
-            await publisher.start()
-            set_tenant_event_publisher(publisher)
-        else:
-            raise RuntimeError("TURN event publication requires a PostgreSQL database URL")
-
-        try:
-            yield
-        finally:
-            await shutdown_tenant_event_publisher()
-            if engine is not None:
-                await engine.dispose()
+        yield
 
     app = FastAPI(
         lifespan=lifespan,
@@ -140,8 +83,6 @@ def create_app(
 
     app.openapi = custom_openapi
 
-    if enable_db_middleware:
-        app.add_middleware(TurnServiceDbMiddleware)
     app.include_router(health_router, prefix="/api/v1")
     app.include_router(version_router)
     app.include_router(turn_router, prefix="/api/v1")

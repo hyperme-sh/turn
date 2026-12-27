@@ -3872,18 +3872,17 @@ source = { editable = "." }
 dependencies = [
     { name = "controlplane-api" },
     { name = "controlplane-core" },
-    { name = "controlplane-db" },
     { name = "controlplane-events" },
     { name = "controlplane-identity" },
     { name = "controlplane-legacy-auth-bridge" },
     { name = "controlplane-tenancy" },
+    { name = "httpx" },
     { name = "pyjwt", extra = ["crypto"] },
 ]
 
 [package.dev-dependencies]
 dev = [
     { name = "asgi-lifespan" },
-    { name = "httpx" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
     { name = "pytest-cov" },
@@ -3893,18 +3892,17 @@ dev = [
 requires-dist = [
     { name = "controlplane-api", git = "https://github.com/hyperme-sh/controlplane-api.git?rev=v0.23.0" },
     { name = "controlplane-core", git = "https://github.com/hyperme-sh/controlplane-core.git?rev=v0.1.2" },
-    { name = "controlplane-db", git = "https://github.com/hyperme-sh/controlplane-db.git?rev=v0.1.0" },
     { name = "controlplane-events", git = "https://github.com/hyperme-sh/controlplane-events.git?rev=v0.1.2" },
     { name = "controlplane-identity", git = "https://github.com/hyperme-sh/controlplane-identity.git?rev=v0.15.0" },
     { name = "controlplane-legacy-auth-bridge", git = "https://github.com/hyperme-sh/controlplane-identity.git?subdirectory=compatibility&rev=v0.15.0" },
     { name = "controlplane-tenancy", git = "https://github.com/hyperme-sh/controlplane-tenancy.git?rev=v0.14.0" },
+    { name = "httpx", specifier = ">=0.28.0" },
     { name = "pyjwt", extras = ["crypto"], specifier = ">=2.15.1" },
 ]
 
 [package.metadata.requires-dev]
 dev = [
     { name = "asgi-lifespan", specifier = ">=2.1.0" },
-    { name = "httpx", specifier = ">=0.28.0" },
     { name = "pytest", specifier = ">=8.4.0" },
     { name = "pytest-asyncio", specifier = ">=1.2.0" },
     { name = "pytest-cov", specifier = ">=6.0.0" },

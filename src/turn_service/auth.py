@@ -74,6 +74,10 @@ def _api_key_header(request: Request) -> str | None:
     return raw.strip()
 
 
+def product_key(request: Request) -> str:
+    return _bearer(request) or _api_key_header(request) or ""
+
+
 def _forbidden_identity(token: str) -> bool:
     return token.startswith((GATEWAY_SECRET_HEAD, DEVICE_SECRET_HEAD, SITE_TOKEN_HEAD, TICKET_PREFIX))
 

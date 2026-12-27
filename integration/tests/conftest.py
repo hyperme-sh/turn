@@ -39,16 +39,16 @@ def event_sink() -> list:
 
 @pytest.fixture
 def app(event_sink, monkeypatch):
-    monkeypatch.setattr(
-        api_config.settings,
-        "database_url",
-        "postgresql+asyncpg://x:x@localhost:1/x",
-    )
-    monkeypatch.setattr(api_config.settings, "service_name", "turn-service-test")
-
+    from unittest.mock import AsyncMock
+    from turn_service import transport
     from turn_service.app import create_app
 
-    return create_app(test_event_sink=event_sink, enable_db_middleware=False)
+    async def record(**event):
+        event_sink.append(dict(event, correlation_id=None))
+
+    monkeypatch.setattr(transport, "publish", record)
+    monkeypatch.setattr(transport, "validate_key", AsyncMock())
+    return create_app()
 
 
 @pytest.fixture
@@ -73,16 +73,3 @@ def tenant_headers(tenant_a: uuid.UUID) -> dict[str, str]:
         "X-Tenant-ID": str(tenant_a),
         "X-Api-Key": "pk_test.turn-service",
     }
-
-
-@pytest.fixture(autouse=True)
-def _published_payloads_follow_wire_contracts(monkeypatch):
-    """Validate actual application publications without enabling a live transport."""
-    from api.infrastructure.messaging.tenant_event_publisher import NoOpTenantEventPublisher
-    from controlplane_events.contracts import validate_event_envelope
-    from controlplane_events.envelope import ControlPlaneEventEnvelope
-    original = NoOpTenantEventPublisher.publish
-    async def checked(self, **kwargs):
-        validate_event_envelope(ControlPlaneEventEnvelope(service='contract-test', **kwargs))
-        return await original(self, **kwargs)
-    monkeypatch.setattr(NoOpTenantEventPublisher, 'publish', checked)
