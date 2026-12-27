@@ -70,3 +70,6 @@ Retries keep existing versions. Missing versions and both current-main
 `latest` aliases are written from this run's checked local build.
 Registry write failures fail the run. Publication never depends on matching
 image digests. Infra polls for TEST updates and manages production separately.
+
+Package versions use `MAJOR.MINOR.PATCH`. A PR may change the major or minor.
+Main allocates the next patch automatically.
