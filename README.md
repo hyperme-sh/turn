@@ -45,7 +45,7 @@ there is no package/snapshot distribution or registry push.
 
 [Preparation status](docs/public-preparation.md) records the Apache-2.0 owner
 license, copied dependency notices and exact source/replacement materials.
-Merged `main` publishes immutable `sha-<revision>` tags and a moving `:latest`
+Merged `main` publishes immutable `vX.Y.Z` tags and a moving `:latest`
 channel when the commit is still the branch tip. Exact source hashes identify
 what the checks built, not a deployment pin.
 
@@ -60,3 +60,12 @@ records describe earlier builds only; no separate source container is introduced
 Container builds and CI select images by version or channel tag. CI checks
 Dockerfiles, Compose files, and workflow image declarations for digest selectors.
 A resolved digest may be recorded as provenance.
+
+## Automatic image publication
+
+Each push to `main` builds the runtime and allocates the next Git patch tag
+on the major.minor line declared in `pyproject.toml`. CI publishes that version
+to `ghcr.io/hyperme-sh/turn/runtime` and `acrfybereus2cg47.azurecr.io/turn`. Only the current main revision advances `latest`.
+Retries reuse the Git tag and copy a missing version from the other registry.
+Registry write failures fail the run. Publication never depends on matching
+image digests. Infra polls for TEST updates and manages production separately.
