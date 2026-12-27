@@ -53,7 +53,7 @@ jobs:
           az acr login --name "$ACR_NAME" --expose-token --query accessToken -o tsv |
             docker login "$server" -u 00000000-0000-0000-0000-000000000000 --password-stdin
           image="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["image"])' "$PREPARED_OUTPUT/image.json")"
-          python3 scripts/publish_runtime.py "$image" "ghcr.io/hyperme-sh/turn/runtime" "$server/turn"
+          LOCAL_IMAGE="$image" python3 scripts/publish_runtime.py
       - name: Remove isolated login files
         if: always()
         run: |
