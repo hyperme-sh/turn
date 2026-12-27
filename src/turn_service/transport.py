@@ -30,14 +30,17 @@ async def post(url, path, headers, body):
 async def validate_key(request, tenant):
     from turn_service.auth import product_key
     key = product_key(request)
+    if not 8 <= len(key) <= 256:
+        raise HTTPException(401, "Product API key required")
     result = await post(
         "HYPERMESH_PLANE_URL", "/api/v1/internal/validate",
         {"X-Internal-Token": setting("API_KEYS_INTERNAL_TOKEN"), "X-Tenant-ID": str(tenant)},
         {"api_key": key, "tenant_id": str(tenant)},
     )
     if (result.get("valid") is not True or result.get("tenant_id") != str(tenant)
-            or result.get("purpose") != "service"):
-        raise HTTPException(401, "Service API key required")
+            or result.get("purpose") != "renter" or result.get("scope_kind") != "organization"
+            or not result.get("organization_id") or not result.get("key_id")):
+        raise HTTPException(401, "Organization product key required")
 
 
 async def publish(*, tenant_id, event_type, payload):

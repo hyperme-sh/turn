@@ -142,7 +142,7 @@ def require_allocate_grant(request: Request) -> AllocateGrant:
             return AllocateGrant(
                 kind="api_key",
                 subject=_subject_from_api_key(bearer),
-                purpose=ALLOCATE_PURPOSE_SERVICE,
+                purpose="renter",
             )
         raise AllocateUnauthorized()
 
@@ -152,7 +152,7 @@ def require_allocate_grant(request: Request) -> AllocateGrant:
         return AllocateGrant(
             kind="api_key",
             subject=_subject_from_api_key(header_key),
-            purpose=ALLOCATE_PURPOSE_SERVICE,
+            purpose="renter",
         )
 
     raise AllocateUnauthorized()

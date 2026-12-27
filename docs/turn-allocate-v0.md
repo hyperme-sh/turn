@@ -28,7 +28,8 @@ Machine callers continue to use the following service credentials.
 Rejects: missing key (401), Hypermesh `hm_gw_` / `hm_dev_` / `hm_site_` / `hm1.` identities, exchange JWT with `purpose=renter` or `purpose=ir`.
 
 The service validates tenant and allocation authority even when a gateway also
-checks the request. A gateway session must explicitly have `purpose=service`.
+checks the request. Plane validates product keys as active organization
+keys with renter purpose for the selected tenant. A gateway session must explicitly have `purpose=service`.
 
 ### Request
 
