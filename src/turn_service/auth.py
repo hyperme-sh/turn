@@ -62,10 +62,6 @@ def _bearer(request: Request) -> str | None:
     return token.strip()
 
 
-def is_jwt_allocation(request: Request) -> bool:
-    return (request.method == "POST" and request.scope["path"] == "/api/v1/turn/allocate"
-            and looks_like_jwt(_bearer(request) or ""))
-
 
 def _api_key_header(request: Request) -> str | None:
     raw = request.headers.get("X-Api-Key") or request.headers.get("x-api-key")
@@ -96,7 +92,7 @@ def _subject_from_jwt(claims: dict[str, Any]) -> str:
 def _tenant_matches(claims: dict[str, Any], tenant_id: str) -> bool:
     raw = claims.get(TENANT_CLAIM) or claims.get("tenant_id")
     if raw is None:
-        return True
+        return False
     return str(raw) == tenant_id
 
 

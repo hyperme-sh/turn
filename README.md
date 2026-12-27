@@ -28,9 +28,9 @@ scheduled `turn-installed` lane; do not start that batch manually.
 The Dockerfile builds the locked runtime without Git credentials and installs
 TURN non-editably. Its final stage contains the runtime environment, runs as an
 unprivileged user, and receives relay secrets only through deployment configuration.
-Relay deployment is separate. [Browser allocations](docs/features/browser-allocation.md) are stateless. TURN publishes service allocation events through its
-existing PostgreSQL event table. Service Bus configuration no longer selects a
-transport.
+Relay deployment is separate. [Browser allocations](docs/features/browser-allocation.md) are stateless. Product keys are validated by Plane. TURN sends service allocation events
+to the Events HTTP inbox and checks the committed event UUID before
+returning the credentials.
 
 The read-only preparation CI job runs `bash scripts/check-distribution.sh`:
 
