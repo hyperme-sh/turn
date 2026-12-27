@@ -1,4 +1,4 @@
-"""Publish a main build by its Git version. No registry metadata is a release input."""
+"""Publish the checked main build without overwriting existing versions."""
 import os
 import re
 import subprocess
@@ -46,11 +46,16 @@ def publish(image, repositories, version, revision, repo):
     rows = command("gh", "api", "--paginate", f"repos/{repo}/tags?per_page=100",
                    "--jq", ".[] | [.name,.commit.sha] | @tsv")
     tag, retry = choose_tag(version, revision, (row.split("\t") for row in rows.splitlines()))
-    refs = [f"{name}:{tag}" for name in repositories]
-    present = [exists(ref) for ref in refs]
+    while True:
+        refs = [f"{name}:{tag}" for name in repositories]
+        present = [exists(ref) for ref in refs]
+        if retry or not any(present):
+            break
+        # A registry may retain versions from before the Git repository was recreated.
+        prefix, patch = tag.rsplit(".", 1)
+        tag = f"{prefix}.{int(patch) + 1}"
+
     if not retry:
-        if any(present):
-            raise RuntimeError(f"{tag} already exists without a corresponding Git tag")
         command("gh", "api", "--method", "POST", f"repos/{repo}/git/refs",
                 "-f", f"ref=refs/tags/{tag}", "-f", f"sha={revision}")
 

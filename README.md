@@ -64,7 +64,10 @@ A resolved digest may be recorded as provenance.
 ## Automatic image publication
 
 Each push to `main` builds the runtime and allocates the next Git patch tag
-on the major.minor line declared in `pyproject.toml`. CI publishes that version
+on the major.minor line declared in `pyproject.toml`. Before creating the Git
+tag, CI skips patches already in either registry, including versions left over
+from a previous repository. Registry lookup errors stop the run.
+CI publishes that version
 to `ghcr.io/hyperme-sh/turn/runtime` and `acrfybereus2cg47.azurecr.io/turn`. Only the current main revision advances `latest`.
 Retries keep existing versions. Missing versions and both current-main
 `latest` aliases are written from this run's checked local build.
