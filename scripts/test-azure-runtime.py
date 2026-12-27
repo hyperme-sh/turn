@@ -24,6 +24,32 @@ class PublicationTests(unittest.TestCase):
         self.assertEqual([call.args[1] for call in copy.call_args_list],
                          ["ghcr:v0.1.3", "acr:v0.1.3", "ghcr:latest", "acr:latest"])
 
+    @patch.object(publisher, "exists", side_effect=[True, False, False, True, False, False])
+    @patch.object(publisher, "copy")
+    @patch.object(publisher, "command", side_effect=["", "", "main"])
+    def test_fresh_release_skips_versions_occupied_in_either_registry(self, command, copy, exists):
+        self.assertEqual(self.publish(), "v0.1.2")
+        self.assertEqual([c.args[0] for c in exists.call_args_list], [
+            "ghcr:v0.1.0", "acr:v0.1.0", "ghcr:v0.1.1", "acr:v0.1.1",
+            "ghcr:v0.1.2", "acr:v0.1.2",
+        ])
+        self.assertIn("ref=refs/tags/v0.1.2", command.call_args_list[1].args)
+        self.assertEqual([c.args for c in copy.call_args_list], [
+            ("docker-daemon:local", "ghcr:v0.1.2"),
+            ("docker-daemon:local", "acr:v0.1.2"),
+            ("docker-daemon:local", "ghcr:latest"),
+            ("docker-daemon:local", "acr:latest"),
+        ])
+
+    @patch.object(publisher, "exists", side_effect=[True, False, RuntimeError("read failed")])
+    @patch.object(publisher, "copy")
+    @patch.object(publisher, "command", return_value="")
+    def test_lookup_failure_stops_before_tagging(self, command, copy, exists):
+        with self.assertRaisesRegex(RuntimeError, "read failed"):
+            self.publish()
+        self.assertEqual(command.call_count, 1)
+        copy.assert_not_called()
+
     @patch.object(publisher, "exists", side_effect=[True, False])
     @patch.object(publisher, "copy")
     @patch.object(publisher, "command", side_effect=["v0.1.2\tmain", "newer"])
