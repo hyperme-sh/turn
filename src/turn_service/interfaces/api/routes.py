@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from starlette.concurrency import run_in_threadpool
 from fastapi import APIRouter, HTTPException, Request, status
 
-from api.infrastructure.messaging.tenant_event_publisher import get_tenant_event_publisher
+from turn_service import transport
 
 from turn_service.auth import AllocateUnauthorized, require_allocate_grant
 from turn_service.credentials import mint_turn_rest_credential
@@ -44,6 +44,8 @@ _ALLOCATE_SECURITY = [{"ApiKeyAuth": []}, {"BearerAuth": []}]
 async def allocate_turn(request: Request, body: AllocateRequest) -> AllocateResponse:
     tenant_id = require_tenant_id(request)
     grant = await run_in_threadpool(require_allocate_grant, request)
+    if grant.kind == "api_key":
+        await transport.validate_key(request, tenant_id)
     try:
         cfg = load_turn_settings()
     except TurnConfigError as exc:
@@ -83,7 +85,7 @@ async def allocate_turn(request: Request, body: AllocateRequest) -> AllocateResp
 
     if grant.kind != "browser":
         # Redacted: never put HMAC credential or TURN_AUTH_SECRET on the bus.
-        await get_tenant_event_publisher().publish(
+        await transport.publish(
             tenant_id=tenant_id,
             event_type=ALLOCATE_V1,
             payload={

@@ -26,3 +26,12 @@ Browser allocations use the existing HTTP metrics and skip the per-request
 SQL session and service event publisher. Service callers retain their
 allocation event behavior. Plane [#28](https://github.com/hyperme-sh/plane/issues/28)
 tracks shared data access and event handoffs.
+
+## Plane and Events
+
+Browser requests retain issuer, tenant and scope verification and need neither
+a database nor an event publisher. Product keys require HYPERMESH_PLANE_URL
+and API_KEYS_INTERNAL_TOKEN for POST /api/v1/internal/validate. Exchange JWTs
+retain local verification. Both machine paths require EVENTS_URL and
+TURN_EVENTS_TOKEN for the turn producer. A failed or mismatched POST /events
+receipt withholds the allocation. No TURN secret is sent to either endpoint.
