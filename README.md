@@ -63,6 +63,10 @@ A resolved digest may be recorded as provenance.
 
 ## Automatic image publication
 
+The [runtime publisher](.github/workflows/publish-azure-runtime-image.yml) uses
+`azure/login` v3.1.1 with GitHub OIDC to authenticate to Azure after the
+package and distribution checks pass.
+
 Each push to `main` builds the runtime and allocates the next Git patch tag
 on the major.minor line declared in `pyproject.toml`. Before creating the Git
 tag, CI skips patches already in either registry, including versions left over
